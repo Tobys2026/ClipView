@@ -1,0 +1,14 @@
+[15:46:53.722] Starting LibVLC 3.0.18 stability spike (Target: 50 cycles)...
+[15:46:53.781] LibVLC Sharp initialized. OS: Microsoft Windows NT 10.0.26200.0, .NET: 10.0.10
+[15:46:53.811] Baseline -> Handles: 229, WorkingSet: 25 MB
+[15:46:57.298] Cycle 1/50 -> Handles: 367, WorkingSet: 37 MB
+[15:47:01.042] Cycle 10/50 -> Handles: 497, WorkingSet: 42 MB
+[15:47:04.696] Cycle 20/50 -> Handles: 637, WorkingSet: 49 MB
+[15:47:08.267] Cycle 30/50 -> Handles: 777, WorkingSet: 53 MB
+[15:47:12.147] Cycle 40/50 -> Handles: 917, WorkingSet: 57 MB
+[15:47:15.681] Cycle 50/50 -> Handles: 1057, WorkingSet: 61 MB
+[15:47:15.686] ==========================================
+[15:47:15.687] Spike Completed: 50/50 successful cycles.
+[15:47:15.687] Final Status -> Handles: 1057, WorkingSet: 61 MB
+[15:47:15.687] RESULT: PASSED — 50+ cycles completed without crash, flat handle count and memory.
+[15:47:15.688] ==========================================

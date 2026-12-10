@@ -1,0 +1,37 @@
+# Build & Output
+[Bb]in/
+[Oo]bj/
+[Dd]ist/
+[Pp]ublish/
+TestResults/
+tools/Installer/app.zip
+tools/Installer/temp_publish/
+
+# Graphify & Assistant Caches
+graphify-out/
+.graphify/
+.agents/
+.gemini/
+
+# Visual Studio & IDEs
+.vs/
+.idea/
+.vscode/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.binlog
+*.DotSettings.user
+
+# Temp & Cache Files
+*.tmp
+*.temp
+*.log
+*.cache
+fixtures/
+
+# OS-specific files
+Thumbs.db
+[Dd]esktop.ini
+.DS_Store

@@ -1,0 +1,314 @@
+<!-- Implements spec §4.3: Full playback hosted inline in the browsing surface, with complete controls -->
+<UserControl
+    x:Class="VideoSorter.App.Controls.InlinePlayerControl"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    IsTabStop="True"
+    UseSystemFocusVisuals="False"
+    mc:Ignorable="d">
+
+    <UserControl.Resources>
+        <!-- Transport buttons and controls matching the app theme -->
+        <Style x:Key="InlinePlayerGlyphButtonStyle" TargetType="Button">
+            <Setter Property="Width" Value="28" />
+            <Setter Property="Height" Value="28" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="CornerRadius" Value="4" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Background" Value="{ThemeResource ControlFillColorDefaultBrush}" />
+            <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
+            <Setter Property="Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+        </Style>
+
+        <!-- Header glyph buttons (compact) -->
+        <Style x:Key="InlinePlayerHeaderButtonStyle" TargetType="Button">
+            <Setter Property="Width" Value="28" />
+            <Setter Property="Height" Value="28" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="CornerRadius" Value="4" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Background" Value="{ThemeResource ControlFillColorDefaultBrush}" />
+            <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
+            <Setter Property="Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+        </Style>
+
+        <!-- Chrome fades as one layer rather than per-button, so auto-hide costs a single animation -->
+        <Storyboard x:Key="ChromeFadeIn">
+            <DoubleAnimation
+                Storyboard.TargetName="ChromeLayer"
+                Storyboard.TargetProperty="Opacity"
+                To="1"
+                Duration="0:0:0.12" />
+        </Storyboard>
+        <Storyboard x:Key="ChromeFadeOut">
+            <DoubleAnimation
+                Storyboard.TargetName="ChromeLayer"
+                Storyboard.TargetProperty="Opacity"
+                To="0"
+                Duration="0:0:0.35" />
+        </Storyboard>
+    </UserControl.Resources>
+
+    <Grid x:Name="RootGrid" Background="{ThemeResource ApplicationPageBackgroundThemeBrush}" CornerRadius="4">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- Top strip: file name, pop-out, close (Row 0) -->
+        <Grid
+            x:Name="TopStrip"
+            Grid.Row="0"
+            Padding="12,4"
+            Background="{ThemeResource SystemControlBackgroundChromeMediumBrush}"
+            BorderBrush="{ThemeResource SystemControlForegroundBaseLowBrush}"
+            BorderThickness="0,0,0,1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <TextBlock
+                x:Name="TitleText"
+                Grid.Column="0"
+                VerticalAlignment="Center"
+                Foreground="{ThemeResource TextFillColorPrimaryBrush}"
+                FontSize="12"
+                FontWeight="SemiBold"
+                TextTrimming="CharacterEllipsis"
+                Text="Playback" />
+
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4">
+                <Button
+                    x:Name="PopOutButton"
+                    Click="PopOutButton_Click"
+                    Style="{StaticResource InlinePlayerHeaderButtonStyle}"
+                    ToolTipService.ToolTip="Open in separate window">
+                    <FontIcon Glyph="&#xE8A7;" FontSize="12" />
+                </Button>
+                <Button
+                    x:Name="CloseButton"
+                    Click="CloseButton_Click"
+                    Style="{StaticResource InlinePlayerHeaderButtonStyle}"
+                    ToolTipService.ToolTip="Close player (Esc)">
+                    <FontIcon Glyph="&#xE711;" FontSize="12" />
+                </Button>
+            </StackPanel>
+        </Grid>
+
+        <!-- Video surface (Row 1) rendered full size with LibVLC handling aspect ratio natively -->
+        <Grid
+            x:Name="VideoContainer"
+            Grid.Row="1"
+            Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
+
+            <Grid
+                x:Name="PlayerHost"
+                Background="Transparent"
+                HorizontalAlignment="Stretch"
+                VerticalAlignment="Stretch" />
+
+            <!-- Audio-only fallback: libVLC opens the file fine but renders nothing, so show the file
+                 identity instead of an unexplained black rectangle (spec §4.3). -->
+            <StackPanel
+                x:Name="AudioOnlyPanel"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center"
+                Spacing="12"
+                Visibility="Collapsed">
+                <FontIcon Glyph="&#xE8D6;" FontSize="48" Foreground="{ThemeResource SystemControlForegroundBaseMediumLowBrush}" HorizontalAlignment="Center" />
+                <TextBlock
+                    x:Name="AudioOnlyText"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    FontSize="14"
+                    HorizontalAlignment="Center"
+                    TextAlignment="Center"
+                    MaxWidth="480"
+                    TextTrimming="CharacterEllipsis"
+                    Text="Audio only — no video track" />
+            </StackPanel>
+
+            <!-- Opening state: libVLC probes container/codecs before the first frame arrives. -->
+            <StackPanel
+                x:Name="LoadingPanel"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center"
+                Spacing="12"
+                Visibility="Collapsed">
+                <ProgressRing IsActive="True" Width="40" Height="40" Foreground="{ThemeResource SystemControlHighlightAccentBrush}" />
+                <TextBlock
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    FontSize="13"
+                    HorizontalAlignment="Center"
+                    Text="Opening…" />
+            </StackPanel>
+
+            <!-- Unplayable file: surfaced rather than swallowed, per spec §4.12 problem-file handling. -->
+            <StackPanel
+                x:Name="ErrorPanel"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center"
+                Spacing="14"
+                MaxWidth="460"
+                Visibility="Collapsed">
+                <FontIcon Glyph="&#xE783;" FontSize="40" Foreground="#FFD0504A" HorizontalAlignment="Center" />
+                <TextBlock
+                    x:Name="ErrorText"
+                    Foreground="{ThemeResource TextFillColorPrimaryBrush}"
+                    FontSize="14"
+                    HorizontalAlignment="Center"
+                    TextAlignment="Center"
+                    TextWrapping="Wrap"
+                    Text="This file could not be played." />
+                <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
+                    <Button x:Name="RetryButton" Click="RetryButton_Click" Padding="14,6">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <FontIcon Glyph="&#xE72C;" FontSize="13" />
+                            <TextBlock Text="Retry" FontSize="13" />
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="ErrorCloseButton" Click="CloseButton_Click" Padding="14,6">
+                        <TextBlock Text="Close" FontSize="13" />
+                    </Button>
+                </StackPanel>
+            </StackPanel>
+        </Grid>
+
+        <!-- Bottom strip: scrub bar then transport row (Row 2) -->
+        <Grid
+            x:Name="BottomStrip"
+            Grid.Row="2"
+            Padding="12,4,12,6"
+            Background="{ThemeResource SystemControlBackgroundChromeMediumBrush}"
+            BorderBrush="{ThemeResource SystemControlForegroundBaseLowBrush}"
+            BorderThickness="0,1,0,0">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <!-- Scrub bar and time readout -->
+            <Grid Grid.Row="0" Margin="0,0,0,2">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <TextBlock
+                    x:Name="CurrentTimeText"
+                    Grid.Column="0"
+                    VerticalAlignment="Center"
+                    Margin="0,0,8,0"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    FontSize="11"
+                    FontFamily="Consolas"
+                    Text="00:00" />
+
+                <Slider
+                    x:Name="ScrubSlider"
+                    Grid.Column="1"
+                    VerticalAlignment="Center"
+                    Minimum="0"
+                    Maximum="1000"
+                    StepFrequency="1"
+                    Value="0"
+                    IsThumbToolTipEnabled="False"
+                    ValueChanged="ScrubSlider_ValueChanged" />
+
+                <TextBlock
+                    x:Name="TotalTimeText"
+                    Grid.Column="2"
+                    VerticalAlignment="Center"
+                    Margin="8,0,0,0"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    FontSize="11"
+                    FontFamily="Consolas"
+                    Text="00:00" />
+            </Grid>
+
+            <!-- Transport row -->
+            <Grid Grid.Row="1">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                    <Button
+                        x:Name="PlayPauseButton"
+                        Click="PlayPauseButton_Click"
+                        Style="{StaticResource InlinePlayerGlyphButtonStyle}"
+                        ToolTipService.ToolTip="Play/Pause (Space)">
+                        <FontIcon x:Name="PlayPauseIcon" Glyph="&#xE102;" FontSize="12" />
+                    </Button>
+                    <Button
+                        x:Name="StopButton"
+                        Click="StopButton_Click"
+                        Style="{StaticResource InlinePlayerGlyphButtonStyle}"
+                        ToolTipService.ToolTip="Stop">
+                        <FontIcon Glyph="&#xE15B;" FontSize="12" />
+                    </Button>
+                </StackPanel>
+
+                <!-- Playback speed; first control to drop when the pane gets narrow -->
+                <StackPanel
+                    x:Name="SpeedPanel"
+                    Grid.Column="1"
+                    Orientation="Horizontal"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    Spacing="6">
+                    <TextBlock Text="Speed" Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontSize="11" VerticalAlignment="Center" />
+                    <ComboBox
+                        x:Name="SpeedComboBox"
+                        SelectedIndex="3"
+                        Width="82"
+                        Height="28"
+                        FontSize="11"
+                        SelectionChanged="SpeedComboBox_SelectionChanged">
+                        <ComboBoxItem Tag="0.25">0.25x</ComboBoxItem>
+                        <ComboBoxItem Tag="0.5">0.5x</ComboBoxItem>
+                        <ComboBoxItem Tag="0.75">0.75x</ComboBoxItem>
+                        <ComboBoxItem Tag="1.0">1.0x</ComboBoxItem>
+                        <ComboBoxItem Tag="1.25">1.25x</ComboBoxItem>
+                        <ComboBoxItem Tag="1.5">1.5x</ComboBoxItem>
+                        <ComboBoxItem Tag="2.0">2.0x</ComboBoxItem>
+                        <ComboBoxItem Tag="3.0">3.0x</ComboBoxItem>
+                    </ComboBox>
+                </StackPanel>
+
+                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                    <Button
+                        x:Name="MuteButton"
+                        Click="MuteButton_Click"
+                        Style="{StaticResource InlinePlayerGlyphButtonStyle}"
+                        ToolTipService.ToolTip="Mute (M)">
+                        <FontIcon x:Name="VolumeIcon" Glyph="&#xE767;" FontSize="12" />
+                    </Button>
+                    <Slider
+                        x:Name="VolumeSlider"
+                        Minimum="0"
+                        Maximum="100"
+                        Value="100"
+                        Width="80"
+                        VerticalAlignment="Center"
+                        IsThumbToolTipEnabled="False"
+                        ValueChanged="VolumeSlider_ValueChanged"
+                        ToolTipService.ToolTip="Volume" />
+                    <Button
+                        x:Name="FullscreenButton"
+                        Click="FullscreenButton_Click"
+                        Style="{StaticResource InlinePlayerGlyphButtonStyle}"
+                        ToolTipService.ToolTip="Fullscreen (F)">
+                        <FontIcon x:Name="FullscreenIcon" Glyph="&#xE740;" FontSize="12" />
+                    </Button>
+                </StackPanel>
+            </Grid>
+        </Grid>
+    </Grid>
+</UserControl>

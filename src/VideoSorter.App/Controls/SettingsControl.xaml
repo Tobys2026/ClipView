@@ -1,0 +1,341 @@
+<UserControl
+    x:Class="VideoSorter.App.Controls.SettingsControl"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:models="using:VideoSorter.Core.Models"
+    xmlns:converters="using:VideoSorter.App.Converters"
+    mc:Ignorable="d">
+
+    <UserControl.Resources>
+        <converters:TagColorToBrushConverter x:Key="TagColorToBrushConverter" />
+    </UserControl.Resources>
+
+    <Grid Width="820" RowSpacing="12">
+        <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="620">
+            <Grid ColumnSpacing="14">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <!-- Left Column: Operations, Deletion, GPU & Logs -->
+                <StackPanel Grid.Column="0" Spacing="12">
+
+                    <!-- Section 1: File Operations -->
+                    <Border Style="{StaticResource AppCardBorderStyle}">
+                        <StackPanel Spacing="8">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <FontIcon Glyph="&#xE8DE;" FontSize="15" Foreground="{ThemeResource SystemControlHighlightAccentBrush}" />
+                                <TextBlock Text="File Operations" FontSize="14" FontWeight="SemiBold" />
+                            </StackPanel>
+                            <TextBlock
+                                Text="Default action when dragging or sorting files into target folders:"
+                                FontSize="12"
+                                Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}"
+                                TextWrapping="Wrap" />
+
+                            <StackPanel Margin="0,2,0,0" Spacing="6">
+                                <RadioButton
+                                    x:Name="MoveRadioButton"
+                                    Content="Move files (default)"
+                                    Checked="OperationRadioButton_Checked" />
+                                <RadioButton
+                                    x:Name="CopyRadioButton"
+                                    Content="Copy files (keep original in source)"
+                                    Checked="OperationRadioButton_Checked" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Section 2: Deletion Policy -->
+                    <Border Style="{StaticResource AppCardBorderStyle}">
+                        <StackPanel Spacing="8">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <FontIcon Glyph="&#xE74D;" FontSize="15" Foreground="{ThemeResource SystemControlHighlightAccentBrush}" />
+                                <TextBlock Text="File Deletion" FontSize="14" FontWeight="SemiBold" />
+                            </StackPanel>
+                            <TextBlock
+                                Text="Action when deleting items from the library grid:"
+                                FontSize="12"
+                                Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}"
+                                TextWrapping="Wrap" />
+
+                            <StackPanel Margin="0,2,0,0" Spacing="6">
+                                <RadioButton
+                                    x:Name="RecycleBinRadioButton"
+                                    Content="Move to Windows Recycle Bin (safe)"
+                                    Checked="DeletionRadioButton_Checked" />
+                                <RadioButton
+                                    x:Name="PermanentDeleteRadioButton"
+                                    Content="Permanently delete files (confirmation prompt)"
+                                    Checked="DeletionRadioButton_Checked" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Section 3: Hardware Acceleration & GPU -->
+                    <Border Style="{StaticResource AppCardBorderStyle}">
+                        <StackPanel Spacing="10">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <FontIcon Glyph="&#xE9E9;" FontSize="15" Foreground="{ThemeResource SystemControlHighlightAccentBrush}" />
+                                <TextBlock Text="Hardware Acceleration &amp; GPU" FontSize="14" FontWeight="SemiBold" />
+                            </StackPanel>
+                            <TextBlock
+                                Text="Offload video decoding to GPU hardware (AMD, Intel, NVIDIA) for high-performance playback:"
+                                FontSize="12"
+                                Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}"
+                                TextWrapping="Wrap" />
+
+                            <ToggleSwitch
+                                x:Name="GpuAccelerationToggle"
+                                Header="Enable GPU Hardware Acceleration"
+                                OffContent="Disabled (CPU Only)"
+                                OnContent="Enabled (GPU Accelerated)"
+                                Toggled="GpuAccelerationToggle_Toggled" />
+
+                            <Grid ColumnSpacing="8" RowSpacing="4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+
+                                <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                                    <TextBlock Text="Decoder API:" FontSize="12" FontWeight="Medium" />
+                                    <TextBlock
+                                        Text="Preferred acceleration interface"
+                                        FontSize="11"
+                                        Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}" />
+                                </StackPanel>
+
+                                <ComboBox
+                                    x:Name="GpuDecodingModeComboBox"
+                                    Grid.Column="1"
+                                    Width="180"
+                                    SelectionChanged="GpuDecodingModeComboBox_SelectionChanged">
+                                    <ComboBoxItem Content="Auto (Recommended)" Tag="any" />
+                                    <ComboBoxItem Content="Direct3D 11 (D3D11VA)" Tag="d3d11va" />
+                                    <ComboBoxItem Content="DirectX Video Accel (DXVA2)" Tag="dxva2" />
+                                    <ComboBoxItem Content="Software (CPU Only)" Tag="none" />
+                                </ComboBox>
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Section 4: Application Logs -->
+                    <Border Style="{StaticResource AppCardBorderStyle}">
+                        <StackPanel Spacing="8">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <FontIcon Glyph="&#xE8B7;" FontSize="15" Foreground="{ThemeResource SystemControlHighlightAccentBrush}" />
+                                <TextBlock Text="Application Logs" FontSize="14" FontWeight="SemiBold" />
+                            </StackPanel>
+                            <TextBlock
+                                Text="Diagnostic logs for troubleshooting and performance inspection:"
+                                FontSize="12"
+                                Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}"
+                                TextWrapping="Wrap" />
+                            <Button
+                                x:Name="OpenLogFolderButton"
+                                Style="{StaticResource AppToolbarButtonStyle}"
+                                Click="OpenLogFolderButton_Click"
+                                Content="Open Log Folder" />
+                        </StackPanel>
+                    </Border>
+
+                </StackPanel>
+
+                <!-- Right Column: Duration Filters, Cache Budget, Tag Palette -->
+                <StackPanel Grid.Column="1" Spacing="12">
+
+                    <!-- Section 5: Duration Filters -->
+                    <Border Style="{StaticResource AppCardBorderStyle}">
+                        <StackPanel Spacing="8">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <FontIcon Glyph="&#xE823;" FontSize="15" Foreground="{ThemeResource SystemControlHighlightAccentBrush}" />
+                                <TextBlock Text="Duration Filters" FontSize="14" FontWeight="SemiBold" />
+                            </StackPanel>
+                            <TextBlock
+                                Text="Select duration buckets available in the filter menu:"
+                                FontSize="12"
+                                Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}"
+                                TextWrapping="Wrap" />
+
+                            <VariableSizedWrapGrid x:Name="DurationFilterGrid" Orientation="Horizontal" MaximumRowsOrColumns="2" ItemWidth="180" ItemHeight="28" Margin="0,2,0,0">
+                                <CheckBox Content="Under 30 sec" Tag="Under30Sec" Checked="DurationCheckbox_Changed" Unchecked="DurationCheckbox_Changed" />
+                                <CheckBox Content="30 sec – 1 min" Tag="Sec30To60" Checked="DurationCheckbox_Changed" Unchecked="DurationCheckbox_Changed" />
+                                <CheckBox Content="1–2 min" Tag="Min1To2" Checked="DurationCheckbox_Changed" Unchecked="DurationCheckbox_Changed" />
+                                <CheckBox Content="2–5 min" Tag="Min2To5" Checked="DurationCheckbox_Changed" Unchecked="DurationCheckbox_Changed" />
+                                <CheckBox Content="5–10 min" Tag="Min5To10" Checked="DurationCheckbox_Changed" Unchecked="DurationCheckbox_Changed" />
+                                <CheckBox Content="10–20 min" Tag="Min10To20" Checked="DurationCheckbox_Changed" Unchecked="DurationCheckbox_Changed" />
+                                <CheckBox Content="20–30 min" Tag="Min20To30" Checked="DurationCheckbox_Changed" Unchecked="DurationCheckbox_Changed" />
+                                <CheckBox Content="30 min – 1 hr" Tag="Min30To60" Checked="DurationCheckbox_Changed" Unchecked="DurationCheckbox_Changed" />
+                                <CheckBox Content="1–2 hours" Tag="Hr1To2" Checked="DurationCheckbox_Changed" Unchecked="DurationCheckbox_Changed" />
+                                <CheckBox Content="2–3 hours" Tag="Hr2To3" Checked="DurationCheckbox_Changed" Unchecked="DurationCheckbox_Changed" />
+                                <CheckBox Content="3–5 hours" Tag="Hr3To5" Checked="DurationCheckbox_Changed" Unchecked="DurationCheckbox_Changed" />
+                                <CheckBox Content="5–10 hours" Tag="Hr5To10" Checked="DurationCheckbox_Changed" Unchecked="DurationCheckbox_Changed" />
+                                <CheckBox Content="10–15 hours" Tag="Hr10To15" Checked="DurationCheckbox_Changed" Unchecked="DurationCheckbox_Changed" />
+                                <CheckBox Content="15–20 hours" Tag="Hr15To20" Checked="DurationCheckbox_Changed" Unchecked="DurationCheckbox_Changed" />
+                                <CheckBox Content="20+ hours" Tag="Over20Hr" Checked="DurationCheckbox_Changed" Unchecked="DurationCheckbox_Changed" />
+                            </VariableSizedWrapGrid>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Section 6: Thumbnail & Scrub-Strip Cache -->
+                    <Border Style="{StaticResource AppCardBorderStyle}">
+                        <StackPanel Spacing="8">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <FontIcon Glyph="&#xE8B7;" FontSize="15" Foreground="{ThemeResource SystemControlHighlightAccentBrush}" />
+                                <TextBlock Text="Thumbnail &amp; Preview Cache" FontSize="14" FontWeight="SemiBold" />
+                            </StackPanel>
+                            <TextBlock
+                                Text="Disk cache budget shared across thumbnails and scrub-strip previews:"
+                                FontSize="12"
+                                Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}"
+                                TextWrapping="Wrap" />
+
+                            <Grid ColumnSpacing="12" RowSpacing="6" Margin="0,2,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+
+                                <StackPanel Grid.Row="0" Grid.Column="0" VerticalAlignment="Center">
+                                    <TextBlock Text="Cache Limit:" FontSize="12" FontWeight="Medium" />
+                                    <TextBlock
+                                        Text="Oldest cached items are evicted automatically."
+                                        FontSize="11"
+                                        Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}" />
+                                </StackPanel>
+
+                                <ComboBox
+                                    x:Name="CacheLimitComboBox"
+                                    Grid.Row="0"
+                                    Grid.Column="1"
+                                    Width="120"
+                                    SelectionChanged="CacheLimitComboBox_SelectionChanged">
+                                    <ComboBoxItem Content="1 GB" Tag="1" />
+                                    <ComboBoxItem Content="2 GB" Tag="2" />
+                                    <ComboBoxItem Content="5 GB" Tag="5" />
+                                    <ComboBoxItem Content="10 GB" Tag="10" />
+                                    <ComboBoxItem Content="20 GB" Tag="20" />
+                                </ComboBox>
+
+                                <StackPanel Grid.Row="1" Grid.Column="0" VerticalAlignment="Center" Orientation="Horizontal" Spacing="8">
+                                    <TextBlock Text="Current Usage:" FontSize="12" FontWeight="Medium" />
+                                    <TextBlock
+                                        x:Name="CacheUsageText"
+                                        FontSize="12"
+                                        FontWeight="Bold"
+                                        Foreground="{ThemeResource SystemControlHighlightAccentBrush}"
+                                        Text="0 B" />
+                                </StackPanel>
+
+                                <Button
+                                    x:Name="ClearCacheButton"
+                                    Grid.Row="1"
+                                    Grid.Column="1"
+                                    Style="{StaticResource AppToolbarButtonStyle}"
+                                    Click="ClearCacheButton_Click"
+                                    Content="Clear Cache" />
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Section 7: Tag Palette Management -->
+                    <Border Style="{StaticResource AppCardBorderStyle}">
+                        <StackPanel Spacing="8">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8">
+                                    <FontIcon Glyph="&#xE8EC;" FontSize="15" Foreground="{ThemeResource SystemControlHighlightAccentBrush}" />
+                                    <TextBlock Text="Tag Palette" FontSize="14" FontWeight="SemiBold" />
+                                </StackPanel>
+                                <Button
+                                    x:Name="AddTagButton"
+                                    Grid.Column="1"
+                                    Style="{StaticResource AppToolbarButtonStyle}"
+                                    Click="AddTagButton_Click"
+                                    Content="Add Tag" />
+                            </Grid>
+
+                            <TextBlock
+                                Text="Color tags used for organizing and filtering videos:"
+                                FontSize="12"
+                                Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}" />
+
+                            <ItemsControl x:Name="TagsItemsControl" Margin="0,2,0,0">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="models:Tag">
+                                        <Grid Padding="6,4" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="0,0,0,1">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+
+                                            <!-- Color Swatch -->
+                                            <Border
+                                                Grid.Column="0"
+                                                Width="14"
+                                                Height="14"
+                                                Margin="0,0,8,0"
+                                                VerticalAlignment="Center"
+                                                Background="{x:Bind Color, Converter={StaticResource TagColorToBrushConverter}}"
+                                                CornerRadius="7" />
+
+                                            <!-- Tag Name -->
+                                            <TextBlock
+                                                Grid.Column="1"
+                                                VerticalAlignment="Center"
+                                                FontSize="12"
+                                                FontWeight="Medium"
+                                                Text="{x:Bind Name}" />
+
+                                            <!-- Preset indicator -->
+                                            <TextBlock
+                                                Grid.Column="2"
+                                                Margin="0,0,8,0"
+                                                VerticalAlignment="Center"
+                                                FontSize="11"
+                                                Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}"
+                                                Text="Preset"
+                                                Visibility="{x:Bind IsPreset}" />
+
+                                            <!-- Action Buttons (Edit / Delete) -->
+                                            <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="4">
+                                                <Button
+                                                    Style="{StaticResource AppToolbarButtonStyle}"
+                                                    Click="EditTagButton_Click"
+                                                    Tag="{x:Bind}"
+                                                    ToolTipService.ToolTip="Edit Tag">
+                                                    <FontIcon Glyph="&#xE70F;" FontSize="11" />
+                                                </Button>
+                                                <Button
+                                                    Style="{StaticResource AppToolbarButtonStyle}"
+                                                    Click="DeleteTagButton_Click"
+                                                    Tag="{x:Bind}"
+                                                    ToolTipService.ToolTip="Delete Tag">
+                                                    <FontIcon Glyph="&#xE74D;" FontSize="11" />
+                                                </Button>
+                                            </StackPanel>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Border>
+
+                </StackPanel>
+            </Grid>
+        </ScrollViewer>
+    </Grid>
+</UserControl>

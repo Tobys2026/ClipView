@@ -1,0 +1,402 @@
+<!-- Implements spec §4.2: Browsing - Tabbed Left Rail Navigation (Sources vs Destinations) -->
+<UserControl
+    x:Class="VideoSorter.App.Controls.LeftRailControl"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:local="using:VideoSorter.App"
+    xmlns:conv="using:VideoSorter.App.Converters"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:vm="using:VideoSorter.App.ViewModels"
+    mc:Ignorable="d">
+
+    <UserControl.Resources>
+        <local:BoolToVisibilityConverter x:Key="BoolToVisibilityConverter" />
+        <conv:CountToVisibilityConverter x:Key="CountToVisibilityConverter" />
+        <conv:IntToVisibilityConverter x:Key="IntToVisibilityConverter" />
+        <conv:IntEqualsToBoolConverter x:Key="IntEqualsToBoolConverter" />
+
+        <!-- Row hover-action style: deliberately weightless, because these buttons appear only on
+             pointer-over inside a list row and must not compete with the row's own content. This is
+             not the style for the rail's own commands - those use AppToolbarButtonStyle. -->
+        <Style x:Key="RailActionButtonStyle" TargetType="Button">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="6,6" />
+            <Setter Property="CornerRadius" Value="4" />
+            <Setter Property="MinWidth" Value="0" />
+            <Setter Property="MinHeight" Value="0" />
+        </Style>
+    </UserControl.Resources>
+
+    <Border
+        Background="{ThemeResource SystemControlBackgroundChromeMediumBrush}"
+        BorderBrush="{ThemeResource SystemControlForegroundBaseLowBrush}"
+        BorderThickness="0,0,1,0">
+
+        <Grid RowSpacing="0">
+            <Grid.RowDefinitions>
+                <!-- Segmented Tab Header Bar -->
+                <RowDefinition Height="Auto" />
+                <!-- Hairline Separator -->
+                <RowDefinition Height="Auto" />
+                <!-- Active Tab View Area -->
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <!-- ═══════════════════════════════════════════════════════════
+                 TOP BAR: Segmented Tabs (Sources vs Destinations) & (+) Action
+            ════════════════════════════════════════════════════════════ -->
+            <Grid Grid.Row="0" Padding="8,8,8,8" ColumnSpacing="6">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <!-- Segmented Tab Toggle Buttons Container.
+                     Uses the app-wide segmented styles so this picker measures the same as the top
+                     bar's; the tabs are real ToggleButtons so the active one is shown by the
+                     control's own checked state rather than by a hand-picked background brush that
+                     was nearly the same colour as the bar behind it. -->
+                <Border Grid.Column="0" Style="{StaticResource AppSegmentedBarStyle}">
+                    <Grid ColumnSpacing="2">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+
+                        <!-- Left Tab: SOURCES (Index 0) -->
+                        <ToggleButton
+                            x:Name="SourcesTabButton"
+                            Grid.Column="0"
+                            Style="{StaticResource AppSegmentedButtonStyle}"
+                            Click="TabSources_Click"
+                            HorizontalAlignment="Stretch"
+                            IsChecked="{x:Bind ViewModel.SelectedTabIndex, Mode=OneWay, Converter={StaticResource IntEqualsToBoolConverter}, ConverterParameter=0}"
+                            ToolTipService.ToolTip="Browse the folders you scan videos from">
+                            <TextBlock Text="Sources" FontSize="12" FontWeight="Medium" HorizontalAlignment="Center" />
+                        </ToggleButton>
+
+                        <!-- Right Tab: DESTINATIONS (Index 1) -->
+                        <ToggleButton
+                            x:Name="DestinationsTabButton"
+                            Grid.Column="1"
+                            Style="{StaticResource AppSegmentedButtonStyle}"
+                            Click="TabDestinations_Click"
+                            HorizontalAlignment="Stretch"
+                            IsChecked="{x:Bind ViewModel.SelectedTabIndex, Mode=OneWay, Converter={StaticResource IntEqualsToBoolConverter}, ConverterParameter=1}"
+                            ToolTipService.ToolTip="Folders you sort videos into">
+                            <TextBlock Text="Destinations" FontSize="12" FontWeight="Medium" HorizontalAlignment="Center" />
+                        </ToggleButton>
+                    </Grid>
+                </Border>
+
+                <!-- Add Folder: adds a Source or a Destination depending on the active tab. Styled as
+                     a real toolbar button rather than as a transparent row micro-action - it is the
+                     only way to add a destination folder, so it should not read as decoration. Kept
+                     icon-only because the rail is 280px wide and a text label here cost the
+                     Destinations tab enough room to clip its own name; the tooltip and accessible
+                     name still state which list it adds to, since a bare (+) beside a two-way tab
+                     does not. -->
+                <Button
+                    Grid.Column="1"
+                    Style="{StaticResource AppIconButtonStyle}"
+                    Command="{x:Bind ViewModel.AddActiveFolderCommand}"
+                    ToolTipService.ToolTip="{x:Bind ViewModel.AddFolderActionLabel, Mode=OneWay}"
+                    AutomationProperties.Name="{x:Bind ViewModel.AddFolderActionLabel, Mode=OneWay}"
+                    VerticalAlignment="Center">
+                    <FontIcon Glyph="&#xE710;" FontSize="13" />
+                </Button>
+            </Grid>
+
+            <!-- Hairline Separator -->
+            <Border
+                Grid.Row="1"
+                Height="1"
+                Background="{ThemeResource SystemControlForegroundBaseLowBrush}" />
+
+            <!-- ═══════════════════════════════════════════════════════════
+                 TAB 1 CONTENT: SOURCES TREE VIEW (Visible when SelectedTabIndex == 0)
+            ════════════════════════════════════════════════════════════ -->
+            <Grid
+                Grid.Row="2"
+                Visibility="{x:Bind ViewModel.SelectedTabIndex, Mode=OneWay, Converter={StaticResource IntToVisibilityConverter}, ConverterParameter=0}">
+                
+                <!-- Tree View -->
+                <TreeView
+                    x:Name="FsTreeView"
+                    ItemsSource="{x:Bind ViewModel.RootTreeNodes}"
+                    SelectedItem="{x:Bind ViewModel.SelectedTreeNode, Mode=TwoWay}"
+                    ItemInvoked="FsTreeView_ItemInvoked"
+                    SelectionChanged="FsTreeView_SelectionChanged"
+                    Expanding="FsTreeView_Expanding"
+                    SelectionMode="Single"
+                    AllowDrop="True"
+                    Padding="4,6,4,8">
+                    <TreeView.ItemContainerStyle>
+                        <Style TargetType="TreeViewItem">
+                            <Setter Property="MinHeight" Value="34" />
+                            <Setter Property="Padding" Value="0" />
+                            <Setter Property="Margin" Value="0,1,0,1" />
+                            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                        </Style>
+                    </TreeView.ItemContainerStyle>
+                    <TreeView.ItemTemplate>
+                        <DataTemplate x:DataType="vm:FileSystemTreeNodeViewModel">
+                            <TreeViewItem
+                                ItemsSource="{x:Bind Children}"
+                                AllowDrop="True"
+                                DragOver="TargetFolder_DragOver"
+                                DragEnter="Folder_DragEnter"
+                                DragLeave="Folder_DragLeave"
+                                Drop="TreeNode_Drop">
+                                <Grid
+                                    x:Name="TreeNodeContentGrid"
+                                    Padding="6,6"
+                                    ColumnSpacing="8"
+                                    PointerEntered="TreeNodeGrid_PointerEntered"
+                                    PointerExited="TreeNodeGrid_PointerExited"
+                                    CornerRadius="5"
+                                    BorderThickness="1.5"
+                                    BorderBrush="Transparent">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+
+                                    <!-- Folder Icon -->
+                                    <FontIcon
+                                        Grid.Column="0"
+                                        Glyph="&#xE8B7;"
+                                        FontSize="16"
+                                        VerticalAlignment="Center"
+                                        Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}"
+                                        Visibility="{x:Bind IsLoading, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}, ConverterParameter=invert}" />
+
+                                    <!-- Loading Spinner -->
+                                    <ProgressRing
+                                        Grid.Column="0"
+                                        Width="16"
+                                        Height="16"
+                                        IsActive="{x:Bind IsLoading, Mode=OneWay}"
+                                        Visibility="{x:Bind IsLoading, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}"
+                                        VerticalAlignment="Center" />
+
+                                    <!-- Folder Name -->
+                                    <TextBlock
+                                        Grid.Column="1"
+                                        Text="{x:Bind Name}"
+                                        FontSize="13"
+                                        VerticalAlignment="Center"
+                                        TextTrimming="CharacterEllipsis"
+                                        ToolTipService.ToolTip="{x:Bind Path}" />
+
+                                    <!-- Hover-only Pin / Set Destination Button -->
+                                    <Button
+                                        x:Name="TreeNodePinButton"
+                                        Grid.Column="2"
+                                        Style="{StaticResource RailActionButtonStyle}"
+                                        Click="PinTreeNode_Click"
+                                        ToolTipService.ToolTip="Add to Destinations"
+                                        Visibility="Collapsed">
+                                        <FontIcon Glyph="&#xE840;" FontSize="11" />
+                                    </Button>
+
+                                    <Grid.ContextFlyout>
+                                        <MenuFlyout Opening="SourceTreeContextMenu_Opening">
+                                            <MenuFlyoutItem x:Name="TreeAddAsFavouriteItem" Text="Add as Favourite" Click="TreePinAsFavourite_Click" />
+                                            <MenuFlyoutSeparator />
+                                            <MenuFlyoutItem x:Name="TreeMoveUpItem" Text="Move Up" Click="SourceMoveUp_Click" />
+                                            <MenuFlyoutItem x:Name="TreeMoveDownItem" Text="Move Down" Click="SourceMoveDown_Click" />
+                                            <MenuFlyoutSeparator />
+                                            <MenuFlyoutItem Text="Open in File Explorer" Click="OpenInExplorer_Click" />
+                                            <MenuFlyoutItem Text="Copy Path" Click="CopyFolderPath_Click" />
+                                            <MenuFlyoutSeparator x:Name="TreeRemoveSeparator" />
+                                            <MenuFlyoutItem x:Name="TreeRemoveSourceItem" Text="Remove Source Folder" Click="SourceRemove_Click" />
+                                        </MenuFlyout>
+                                    </Grid.ContextFlyout>
+                                </Grid>
+                            </TreeViewItem>
+                        </DataTemplate>
+                    </TreeView.ItemTemplate>
+                </TreeView>
+
+                <!-- Empty State (no source folders added yet). Without this the Sources tab is a
+                     blank panel that gives the user no idea the Add button is what fills it. -->
+                <StackPanel
+                    Visibility="{x:Bind ViewModel.RootTreeNodes.Count, Mode=OneWay, Converter={StaticResource CountToVisibilityConverter}}"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    Spacing="8"
+                    Padding="16"
+                    IsHitTestVisible="False">
+                    <FontIcon
+                        Glyph="&#xE8B7;"
+                        FontSize="28"
+                        HorizontalAlignment="Center"
+                        Foreground="{ThemeResource SystemControlForegroundBaseMediumLowBrush}" />
+                    <TextBlock
+                        Text="No Source Folders"
+                        FontSize="13"
+                        FontWeight="SemiBold"
+                        HorizontalAlignment="Center"
+                        Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}" />
+                    <TextBlock
+                        Text="Use Add to pick a folder containing videos to scan"
+                        FontSize="11"
+                        HorizontalAlignment="Center"
+                        Foreground="{ThemeResource SystemControlForegroundBaseMediumLowBrush}"
+                        TextAlignment="Center"
+                        TextWrapping="Wrap" />
+                </StackPanel>
+            </Grid>
+
+            <!-- ═══════════════════════════════════════════════════════════
+                 TAB 2 CONTENT: DESTINATIONS LIST (Visible when SelectedTabIndex == 1)
+            ════════════════════════════════════════════════════════════ -->
+            <Grid
+                Grid.Row="2"
+                Visibility="{x:Bind ViewModel.SelectedTabIndex, Mode=OneWay, Converter={StaticResource IntToVisibilityConverter}, ConverterParameter=1}">
+                
+                <!-- Destination Folders List -->
+                <ListView
+                    ItemsSource="{x:Bind ViewModel.PinnedFolders}"
+                    SelectedItem="{x:Bind ViewModel.SelectedPinnedFolder, Mode=TwoWay}"
+                    SelectionMode="Single"
+                    AllowDrop="True"
+                    Padding="4,6,4,8">
+                    <ListView.ItemContainerStyle>
+                        <Style TargetType="ListViewItem">
+                            <Setter Property="Padding" Value="0" />
+                            <Setter Property="MinHeight" Value="52" />
+                            <Setter Property="Margin" Value="0,2,0,2" />
+                            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                        </Style>
+                    </ListView.ItemContainerStyle>
+                    <ListView.ItemTemplate>
+                        <DataTemplate x:DataType="vm:PinnedFolderViewModel">
+                            <Grid
+                                x:Name="PinnedRowGrid"
+                                Padding="10,8"
+                                ColumnSpacing="10"
+                                MinHeight="50"
+                                AllowDrop="True"
+                                DragOver="TargetFolder_DragOver"
+                                DragEnter="Folder_DragEnter"
+                                DragLeave="Folder_DragLeave"
+                                Drop="PinnedFolder_Drop"
+                                PointerEntered="PinnedRow_PointerEntered"
+                                PointerExited="PinnedRow_PointerExited"
+                                CornerRadius="6"
+                                BorderThickness="1.5"
+                                BorderBrush="Transparent">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+
+                                <!-- Destination Folder Icon (Enlarged) -->
+                                <FontIcon
+                                    Grid.Column="0"
+                                    Glyph="&#xE8F4;"
+                                    FontSize="22"
+                                    VerticalAlignment="Center"
+                                    Foreground="{ThemeResource SystemControlHighlightAccentBrush}" />
+
+                                <!-- Display Name + Path -->
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                                    <TextBlock
+                                        Text="{x:Bind DisplayName, Mode=OneWay}"
+                                        FontSize="14"
+                                        FontWeight="SemiBold"
+                                        TextTrimming="CharacterEllipsis" />
+                                    <TextBlock
+                                        Text="{x:Bind Path, Mode=OneWay}"
+                                        FontSize="12"
+                                        Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}"
+                                        TextTrimming="CharacterEllipsis"
+                                        ToolTipService.ToolTip="{x:Bind Path, Mode=OneWay}" />
+                                </StackPanel>
+
+                                <!-- Hover Actions: Move Up / Move Down / Remove -->
+                                <StackPanel
+                                    x:Name="PinnedActionButtons"
+                                    Grid.Column="2"
+                                    Orientation="Horizontal"
+                                    Spacing="2"
+                                    VerticalAlignment="Center"
+                                    Visibility="Collapsed">
+                                    <Button
+                                        Style="{StaticResource RailActionButtonStyle}"
+                                        Click="PinnedMoveUp_Click"
+                                        ToolTipService.ToolTip="Move Up">
+                                        <FontIcon Glyph="&#xE70E;" FontSize="12" />
+                                    </Button>
+                                    <Button
+                                        Style="{StaticResource RailActionButtonStyle}"
+                                        Click="PinnedMoveDown_Click"
+                                        ToolTipService.ToolTip="Move Down">
+                                        <FontIcon Glyph="&#xE70D;" FontSize="12" />
+                                    </Button>
+                                    <Button
+                                        Style="{StaticResource RailActionButtonStyle}"
+                                        Click="PinnedRemove_Click"
+                                        ToolTipService.ToolTip="Remove Destination">
+                                        <FontIcon
+                                            Glyph="&#xE711;"
+                                            FontSize="12"
+                                            Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}" />
+                                    </Button>
+                                </StackPanel>
+
+                                <Grid.ContextFlyout>
+                                    <MenuFlyout>
+                                        <MenuFlyoutItem Text="Add as Source Folder" Click="PinnedAddAsSource_Click" />
+                                        <MenuFlyoutSeparator />
+                                        <MenuFlyoutItem Text="Move Up" Click="PinnedMoveUp_Click" />
+                                        <MenuFlyoutItem Text="Move Down" Click="PinnedMoveDown_Click" />
+                                        <MenuFlyoutSeparator />
+                                        <MenuFlyoutItem Text="Open in File Explorer" Click="OpenInExplorer_Click" />
+                                        <MenuFlyoutItem Text="Copy Path" Click="CopyFolderPath_Click" />
+                                        <MenuFlyoutSeparator />
+                                        <MenuFlyoutItem Text="Remove Destination" Click="PinnedRemove_Click" />
+                                    </MenuFlyout>
+                                </Grid.ContextFlyout>
+                            </Grid>
+                        </DataTemplate>
+                    </ListView.ItemTemplate>
+                </ListView>
+
+                <!-- Empty State (Shown when PinnedFolders.Count == 0) -->
+                <StackPanel
+                    Visibility="{x:Bind ViewModel.PinnedFolders.Count, Mode=OneWay, Converter={StaticResource CountToVisibilityConverter}}"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    Spacing="8"
+                    Padding="16"
+                    IsHitTestVisible="False">
+                    <FontIcon
+                        Glyph="&#xE8F4;"
+                        FontSize="28"
+                        HorizontalAlignment="Center"
+                        Foreground="{ThemeResource SystemControlForegroundBaseMediumLowBrush}" />
+                    <TextBlock
+                        Text="No Destination Folders"
+                        FontSize="13"
+                        FontWeight="SemiBold"
+                        HorizontalAlignment="Center"
+                        Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}" />
+                    <TextBlock
+                        Text="Use Add to pick a folder to organize videos into, or pin one from the Sources tree"
+                        FontSize="11"
+                        HorizontalAlignment="Center"
+                        Foreground="{ThemeResource SystemControlForegroundBaseMediumLowBrush}"
+                        TextAlignment="Center"
+                        TextWrapping="Wrap" />
+                </StackPanel>
+            </Grid>
+        </Grid>
+    </Border>
+</UserControl>

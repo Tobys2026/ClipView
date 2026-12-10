@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\VideoSorter.Core\VideoSorter.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="FFmpeg.AutoGen" Version="8.1.0" />
+    <!-- FFmpeg.LGPL is a DAILY BUILD of FFmpeg master, so its native ABI moves without warning, and
+         FFmpeg.AutoGen binds one exact major per release. 8.1.0 P/Invokes avcodec-62 / avutil-60 /
+         swscale-9; builds from 2026-06-25 onwards ship avcodec-63 / avutil-61 / swscale-10, and the
+         loader then fails every export with NotSupportedException - which the probe's catch-all
+         recorded as "corrupt", silently, for every file. 20260620.1.0 is the newest build still on
+         the ABI 8.1.0 targets. Pinned exactly, like VideoLAN.LibVLC.Windows: bump this only
+         together with FFmpeg.AutoGen, and verify a real video probes afterwards. -->
+    <PackageReference Include="FFmpeg.LGPL" Version="[20260620.1.0]" />
+    <PackageReference Include="SixLabors.ImageSharp" Version="2.1.11" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+</Project>

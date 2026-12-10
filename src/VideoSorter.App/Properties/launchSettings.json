@@ -1,0 +1,10 @@
+{
+  "profiles": {
+    "VideoSorter.App (Package)": {
+      "commandName": "MsixPackage"
+    },
+    "VideoSorter.App (Unpackaged)": {
+      "commandName": "Project"
+    }
+  }
+}

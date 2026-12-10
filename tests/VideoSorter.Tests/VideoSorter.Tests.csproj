@@ -1,0 +1,41 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <PackageReference Include="coverlet.collector" Version="6.0.4" />
+    <PackageReference Include="LibVLCSharp" Version="3.10.1" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="VideoLAN.LibVLC.Windows" Version="[3.0.18]" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\..\src\VideoSorter.App\ViewModels\DuplicateViewModel.cs" Link="ViewModels\DuplicateViewModel.cs" />
+    <Compile Include="..\..\src\VideoSorter.App\ViewModels\FileSystemTreeNodeViewModel.cs" Link="ViewModels\FileSystemTreeNodeViewModel.cs" />
+    <Compile Include="..\..\src\VideoSorter.App\ViewModels\LeftRailViewModel.cs" Link="ViewModels\LeftRailViewModel.cs" />
+    <Compile Include="..\..\src\VideoSorter.App\ViewModels\PinnedFolderViewModel.cs" Link="ViewModels\PinnedFolderViewModel.cs" />
+    <!-- Pure scheduling logic with no UI dependency, linked in the same way as the view models so
+         the viewport-priority ordering can be tested without a XAML host. -->
+    <Compile Include="..\..\src\VideoSorter.App\Services\TileWorkQueue.cs" Link="Services\TileWorkQueue.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\VideoSorter.Core\VideoSorter.Core.csproj" />
+    <ProjectReference Include="..\..\src\VideoSorter.Data\VideoSorter.Data.csproj" />
+    <ProjectReference Include="..\..\src\VideoSorter.Media\VideoSorter.Media.csproj" />
+  </ItemGroup>
+
+</Project>

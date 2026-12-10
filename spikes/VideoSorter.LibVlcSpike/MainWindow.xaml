@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<Window
+    x:Class="VideoSorter.LibVlcSpike.MainWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:vlc="using:LibVLCSharp.Platforms.Windows"
+    Title="LibVLC WinUI 3 Stability Spike (Phase 1)"
+    mc:Ignorable="d">
+
+    <Grid Padding="20">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="200" />
+        </Grid.RowDefinitions>
+
+        <StackPanel Grid.Row="0" Spacing="10" Orientation="Horizontal" Margin="0,0,0,10">
+            <Button x:Name="StartSpikeButton" Content="Start 50-Cycle Spike Test" Click="StartSpikeButton_Click" Style="{StaticResource AccentButtonStyle}" />
+            <TextBlock x:Name="StatusTextBlock" Text="Status: Ready" VerticalAlignment="Center" Margin="10,0,0,0" FontWeight="Bold"/>
+        </StackPanel>
+
+        <Grid Grid.Row="1" Background="Black" CornerRadius="8">
+            <vlc:VideoView x:Name="VideoViewControl" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" />
+        </Grid>
+
+        <Grid Grid.Row="2" Margin="0,10,0,0">
+            <ScrollViewer x:Name="LogScrollViewer" Background="{ThemeResource LayerFillColorDefaultBrush}" CornerRadius="6" Padding="10">
+                <TextBlock x:Name="LogOutputTextBlock" FontFamily="Consolas" FontSize="12" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+            </ScrollViewer>
+        </Grid>
+    </Grid>
+</Window>

@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/VideoSorter.App/VideoSorter.App.csproj" />
+    <Project Path="src/VideoSorter.Core/VideoSorter.Core.csproj" />
+    <Project Path="src/VideoSorter.Data/VideoSorter.Data.csproj" />
+    <Project Path="src/VideoSorter.Media/VideoSorter.Media.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/VideoSorter.Tests/VideoSorter.Tests.csproj" />
+  </Folder>
+</Solution>

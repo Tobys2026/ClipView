@@ -1,0 +1,174 @@
+<!-- Implements spec §4.2: Read-only properties view for a single video, hosted in a ContentDialog
+     from the grid/list context menu. Everything here is display-only - the dialog never writes. -->
+<UserControl
+    x:Class="VideoSorter.App.Controls.VideoInfoControl"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d">
+
+    <UserControl.Resources>
+        <!-- One row of the properties list: label on the left, selectable value on the right. The
+             value is a TextBlock with IsTextSelectionEnabled so paths and codecs can be copied. -->
+        <Style x:Key="InfoLabelStyle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="VerticalAlignment" Value="Top" />
+            <Setter Property="Foreground" Value="{ThemeResource SystemControlForegroundBaseMediumBrush}" />
+        </Style>
+        <Style x:Key="InfoValueStyle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="IsTextSelectionEnabled" Value="True" />
+        </Style>
+    </UserControl.Resources>
+
+    <Grid Width="760" RowSpacing="12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- Header: thumbnail alongside filename and headline facts -->
+        <Border
+            Grid.Row="0"
+            Padding="12"
+            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+            BorderThickness="1"
+            CornerRadius="8">
+            <Grid ColumnSpacing="14">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <Border
+                    Grid.Column="0"
+                    Width="128"
+                    Height="72"
+                    Background="{ThemeResource ControlFillColorDefaultBrush}"
+                    CornerRadius="6">
+                    <Grid>
+                        <FontIcon
+                            Glyph="&#xE714;"
+                            FontSize="24"
+                            Foreground="{ThemeResource SystemControlForegroundBaseLowBrush}" />
+                        <Image x:Name="PreviewImage" Stretch="UniformToFill" />
+                    </Grid>
+                </Border>
+
+                <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
+                    <TextBlock
+                        x:Name="FilenameText"
+                        FontSize="16"
+                        FontWeight="SemiBold"
+                        TextWrapping="Wrap"
+                        IsTextSelectionEnabled="True"
+                        Text="—" />
+                    <TextBlock
+                        x:Name="HeadlineText"
+                        FontSize="12"
+                        Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}"
+                        Text="—" />
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- Two-column metadata surface fitting all content onto a single view without scrolling -->
+        <Grid Grid.Row="1" ColumnSpacing="14">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <!-- Left Column: File Details & Tags -->
+            <StackPanel Grid.Column="0" Spacing="10">
+                <StackPanel Spacing="6">
+                    <TextBlock Text="File" FontSize="13" FontWeight="SemiBold" Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}" />
+                    <Border
+                        Padding="12,10"
+                        Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                        BorderThickness="1"
+                        CornerRadius="8">
+                        <Grid x:Name="FileGrid" RowSpacing="6" ColumnSpacing="12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="95" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                        </Grid>
+                    </Border>
+                </StackPanel>
+
+                <!-- Tags: shown when file has assigned tags -->
+                <StackPanel x:Name="TagsSection" Spacing="6" Visibility="Collapsed">
+                    <TextBlock Text="Tags" FontSize="13" FontWeight="SemiBold" Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}" />
+                    <Border
+                        Padding="12,10"
+                        Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                        BorderThickness="1"
+                        CornerRadius="8">
+                        <TextBlock
+                            x:Name="TagsText"
+                            FontSize="12"
+                            TextWrapping="Wrap"
+                            IsTextSelectionEnabled="True"
+                            Text="—" />
+                    </Border>
+                </StackPanel>
+            </StackPanel>
+
+            <!-- Right Column: Video Stream & Audio Stream -->
+            <StackPanel Grid.Column="1" Spacing="10">
+                <StackPanel Spacing="6">
+                    <TextBlock Text="Video" FontSize="13" FontWeight="SemiBold" Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}" />
+                    <Border
+                        Padding="12,10"
+                        Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                        BorderThickness="1"
+                        CornerRadius="8">
+                        <Grid x:Name="VideoGrid" RowSpacing="6" ColumnSpacing="12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="95" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                        </Grid>
+                    </Border>
+                </StackPanel>
+
+                <!-- Audio: hidden entirely for silent files rather than showing a row of dashes -->
+                <StackPanel x:Name="AudioSection" Spacing="6" Visibility="Collapsed">
+                    <TextBlock Text="Audio" FontSize="13" FontWeight="SemiBold" Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}" />
+                    <Border
+                        Padding="12,10"
+                        Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                        BorderThickness="1"
+                        CornerRadius="8">
+                        <Grid x:Name="AudioGrid" RowSpacing="6" ColumnSpacing="12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="95" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                        </Grid>
+                    </Border>
+                </StackPanel>
+            </StackPanel>
+        </Grid>
+
+        <!-- Progress / error for the on-demand metadata read -->
+        <StackPanel x:Name="ProbeStatusPanel" Grid.Row="2" Orientation="Horizontal" Spacing="8" Margin="0,2,0,0">
+            <ProgressRing x:Name="ProbeProgressRing" Width="14" Height="14" IsActive="True" />
+            <TextBlock
+                x:Name="ProbeStatusText"
+                FontSize="12"
+                VerticalAlignment="Center"
+                Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}"
+                Text="Reading media details…" />
+        </StackPanel>
+    </Grid>
+</UserControl>

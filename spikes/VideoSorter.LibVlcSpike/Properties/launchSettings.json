@@ -1,0 +1,10 @@
+{
+  "profiles": {
+    "VideoSorter.LibVlcSpike (Package)": {
+      "commandName": "MsixPackage"
+    },
+    "VideoSorter.LibVlcSpike (Unpackaged)": {
+      "commandName": "Project"
+    }
+  }
+}

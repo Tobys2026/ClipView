@@ -1,0 +1,1214 @@
+<!-- Implements spec §4.2: Browsing - Main Browsing Surface with Search, Filters & Folder Management -->
+<Page
+    x:Class="VideoSorter.App.MainPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:local="using:VideoSorter.App"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:models="using:VideoSorter.Core.Models"
+    xmlns:vm="using:VideoSorter.App.ViewModels"
+    xmlns:controls="using:VideoSorter.App.Controls"
+    xmlns:converters="using:VideoSorter.App.Converters"
+    mc:Ignorable="d">
+
+    <!-- Implements spec §4.2: Browsing — Converter declared in XAML so {StaticResource} resolves before constructor runs -->
+    <Page.Resources>
+        <local:InverseBoolConverter x:Key="InverseBoolConverter" />
+        <local:BoolToVisibilityConverter x:Key="BoolToVisibilityConverter" />
+        <converters:TagColorToBrushConverter x:Key="TagColorToBrushConverter" />
+    </Page.Resources>
+
+
+
+    <Grid Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- Top Command Bar (App Title, Search Box, Segmented View Switcher, Toolbar) -->
+        <Border
+            x:Name="TopCommandBar"
+            Grid.Row="0"
+            Padding="16,8"
+            Background="{ThemeResource SystemControlBackgroundChromeMediumBrush}"
+            BorderBrush="{ThemeResource SystemControlForegroundBaseLowBrush}"
+            BorderThickness="0,0,0,1">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <!-- Brand & Search -->
+                    <ColumnDefinition Width="Auto" />
+                    <!-- Center View Switcher -->
+                    <ColumnDefinition Width="*" />
+                    <!-- Action Toolbar -->
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <!-- Left Section: App Logo + Title + Integrated Search Box -->
+                <StackPanel
+                    Grid.Column="0"
+                    VerticalAlignment="Center"
+                    Orientation="Horizontal"
+                    Spacing="12">
+                    <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                        <FontIcon
+                            Glyph="&#xE714;"
+                            FontSize="20"
+                            Foreground="{ThemeResource SystemControlHighlightAccentBrush}" />
+                        <TextBlock
+                            VerticalAlignment="Center"
+                            FontSize="17"
+                            FontWeight="SemiBold"
+                            Text="ClipView" />
+                    </StackPanel>
+
+                    <Border Width="1" Height="18" Background="{ThemeResource SystemControlForegroundBaseLowBrush}" VerticalAlignment="Center" Margin="4,0" />
+
+                    <!-- Integrated Clean Search Box -->
+                    <AutoSuggestBox
+                        x:Name="SearchBox"
+                        Width="220"
+                        VerticalAlignment="Center"
+                        PlaceholderText="Search filenames..."
+                        Text="{x:Bind ViewModel.SearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}">
+                        <AutoSuggestBox.QueryIcon>
+                            <FontIcon Glyph="&#xE721;" FontSize="13" />
+                        </AutoSuggestBox.QueryIcon>
+                    </AutoSuggestBox>
+                </StackPanel>
+
+                <!-- Center Section: View Mode Segmented Switcher.
+                     Shares AppSegmentedBarStyle / AppSegmentedButtonStyle with the left rail's
+                     Sources/Destinations tabs and the Grid/List switcher below, so all three
+                     segmented pickers measure alike. -->
+                <Border Grid.Column="1" Style="{StaticResource AppSegmentedBarStyle}" HorizontalAlignment="Center">
+                    <StackPanel Orientation="Horizontal" Spacing="2">
+                        <ToggleButton
+                            x:Name="BrowseViewToggleButton"
+                            Style="{StaticResource AppSegmentedButtonStyle}"
+                            Click="BrowseViewToggleButton_Click"
+                            IsChecked="{x:Bind ViewModel.IsBrowseView, Mode=OneWay}"
+                            ToolTipService.ToolTip="Browse Video Library">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <FontIcon Glyph="&#xE8A9;" FontSize="13" />
+                                <TextBlock Text="Browse" FontSize="12" FontWeight="Medium" />
+                            </StackPanel>
+                        </ToggleButton>
+                        <ToggleButton
+                            x:Name="DuplicatesViewToggleButton"
+                            Style="{StaticResource AppSegmentedButtonStyle}"
+                            Click="DuplicatesViewToggleButton_Click"
+                            IsChecked="{x:Bind ViewModel.IsDuplicatesView, Mode=OneWay}"
+                            ToolTipService.ToolTip="Staged Duplicate Detection">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <FontIcon Glyph="&#xE731;" FontSize="13" />
+                                <TextBlock Text="Duplicates" FontSize="12" FontWeight="Medium" />
+                            </StackPanel>
+                        </ToggleButton>
+                        <ToggleButton
+                            x:Name="ProblemFilesViewToggleButton"
+                            Style="{StaticResource AppSegmentedButtonStyle}"
+                            Click="ProblemFilesViewToggleButton_Click"
+                            IsChecked="{x:Bind ViewModel.IsProblemFilesView, Mode=OneWay}"
+                            ToolTipService.ToolTip="Problem Files &amp; Conflicts">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <FontIcon Glyph="&#xE783;" FontSize="13" Foreground="#E81123" />
+                                <TextBlock Text="Problems" FontSize="12" FontWeight="Medium" />
+                            </StackPanel>
+                        </ToggleButton>
+                    </StackPanel>
+                </Border>
+
+                <!-- Right Section: Action Toolbar -->
+                <StackPanel
+                    Grid.Column="2"
+                    VerticalAlignment="Center"
+                    Orientation="Horizontal"
+                    Spacing="4">
+                    <!-- Undo / Redo Group. Icon-only buttons carry an AutomationProperties.Name as
+                         well as a tooltip: a tooltip is pointer-only, so without the name a screen
+                         reader announces these as unlabelled buttons. -->
+                    <Button
+                        x:Name="UndoButton"
+                        Style="{StaticResource AppIconButtonStyle}"
+                        Command="{x:Bind ViewModel.UndoCommand}"
+                        IsEnabled="{x:Bind ViewModel.CanUndo, Mode=OneWay}"
+                        AutomationProperties.Name="Undo last operation"
+                        ToolTipService.ToolTip="Undo last operation (Ctrl+Z)">
+                        <FontIcon Glyph="&#xE7A7;" FontSize="13" />
+                    </Button>
+                    <Button
+                        x:Name="RedoButton"
+                        Style="{StaticResource AppIconButtonStyle}"
+                        Command="{x:Bind ViewModel.RedoCommand}"
+                        IsEnabled="{x:Bind ViewModel.CanRedo, Mode=OneWay}"
+                        AutomationProperties.Name="Redo operation"
+                        ToolTipService.ToolTip="Redo operation (Ctrl+Y)">
+                        <FontIcon Glyph="&#xE7A6;" FontSize="13" />
+                    </Button>
+
+                    <Border Width="1" Height="18" Background="{ThemeResource SystemControlForegroundBaseLowBrush}" VerticalAlignment="Center" Margin="2,0" />
+
+                    <!-- Source folder management. Demoted from the accent style: it opens a
+                         management dialog, which is not the app's primary action, and it sat next to
+                         Smart-Sort - which really is destructive - wearing the louder styling of the
+                         two. The accent style is now reserved for the first-run "Add First Folder"
+                         call to action (spec §4.12). Labelled "Source Folders" because the left rail
+                         also manages folders, of the destination kind. -->
+                    <Button
+                        Style="{StaticResource AppToolbarButtonStyle}"
+                        Click="ManageFoldersButton_Click"
+                        ToolTipService.ToolTip="Add or remove the folders scanned for videos">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <FontIcon Glyph="&#xE8B7;" FontSize="13" />
+                            <TextBlock Text="Source Folders" FontSize="12" />
+                        </StackPanel>
+                    </Button>
+
+                    <!-- Smart-Sort Dropdown -->
+                    <DropDownButton
+                        x:Name="SmartSortButton"
+                        Style="{StaticResource AppToolbarButtonStyle}"
+                        ToolTipService.ToolTip="Smart-Sort videos by metadata into auto-created folders">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <FontIcon Glyph="&#xE8B9;" FontSize="13" />
+                            <TextBlock Text="Smart-Sort" FontSize="12" />
+                        </StackPanel>
+                        <DropDownButton.Flyout>
+                            <MenuFlyout>
+                                <MenuFlyoutItem Text="By Resolution" Click="SmartSortResolution_Click" />
+                                <MenuFlyoutItem Text="By Duration Bucket" Click="SmartSortDuration_Click" />
+                                <MenuFlyoutItem Text="By File Date (Month)" Click="SmartSortFileDateMonth_Click" />
+                                <MenuFlyoutItem Text="By File Date (Week)" Click="SmartSortFileDateWeek_Click" />
+                                <MenuFlyoutItem Text="By File Size" Click="SmartSortFileSize_Click" />
+                            </MenuFlyout>
+                        </DropDownButton.Flyout>
+                    </DropDownButton>
+
+                    <Border Width="1" Height="18" Background="{ThemeResource SystemControlForegroundBaseLowBrush}" VerticalAlignment="Center" Margin="2,0" />
+
+                    <Button
+                        x:Name="StatsButton"
+                        Style="{StaticResource AppIconButtonStyle}"
+                        Click="ShowLibraryStats_Click"
+                        AutomationProperties.Name="Library statistics"
+                        ToolTipService.ToolTip="View Library Statistics">
+                        <FontIcon Glyph="&#xE9D2;" FontSize="13" />
+                    </Button>
+
+                    <Button
+                        x:Name="SettingsButton"
+                        Style="{StaticResource AppIconButtonStyle}"
+                        Click="ShowSettingsDialog_Click"
+                        AutomationProperties.Name="Settings"
+                        ToolTipService.ToolTip="Settings &amp; Tag Configuration">
+                        <FontIcon Glyph="&#xE713;" FontSize="13" />
+                    </Button>
+
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- Secondary Filter Bar (Folder, Duration, Resolution, Date, Sort) -->
+        <Border
+            x:Name="FilterBar"
+            Grid.Row="1"
+            Background="{ThemeResource SystemControlBackgroundChromeMediumBrush}"
+            BorderBrush="{ThemeResource SystemControlForegroundBaseLowBrush}"
+            BorderThickness="0,0,0,1"
+            Visibility="{x:Bind ViewModel.IsBrowseView, Mode=OneWay}">
+            <ScrollViewer
+                HorizontalScrollBarVisibility="Auto"
+                VerticalScrollBarVisibility="Disabled"
+                HorizontalScrollMode="Enabled"
+                VerticalScrollMode="Disabled">
+                <Grid Padding="16,8" ColumnSpacing="12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <!-- 6: clear filters, 7: sort, 8: thumbnail zoom, 9: grid/list switcher -->
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <!-- Filter pickers (spec §4.2, §4.7).
+                     These were ComboBoxes. A WinUI ComboBox opens its list positioned so the selected
+                     item sits *over* the box, so from the filter bar - which is a row below the top
+                     command bar - the items above the current one opened upwards across the chrome
+                     rather than dropping down. DropDownButton + MenuFlyout takes an explicit
+                     Placement, so these open downward from the control every time; it is also the
+                     same idiom the Smart-Sort button in the toolbar already uses.
+                     RadioMenuFlyoutItem carries the checked state a filter needs; the button's own
+                     label is the current selection, which a MenuFlyout does not show by itself. -->
+                <StackPanel
+                    Grid.Column="0"
+                    VerticalAlignment="Center"
+                    Orientation="Horizontal"
+                    Spacing="6">
+                    <TextBlock
+                        VerticalAlignment="Center"
+                        FontSize="12"
+                        Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}"
+                        Text="Folder:" />
+                    <DropDownButton
+                        x:Name="SourceFolderFilterButton"
+                        Style="{StaticResource AppToolbarButtonStyle}"
+                        MinWidth="180"
+                        HorizontalContentAlignment="Left"
+                        AutomationProperties.Name="Filter by source folder">
+                        <TextBlock x:Name="SourceFolderFilterText" FontSize="12" Text="All Folders (Merged)" TextTrimming="CharacterEllipsis" />
+                        <DropDownButton.Flyout>
+                            <MenuFlyout x:Name="SourceFolderFilterFlyout" Placement="Bottom" Opening="SourceFolderFilterFlyout_Opening" />
+                        </DropDownButton.Flyout>
+                    </DropDownButton>
+                </StackPanel>
+
+                <!-- Duration Bucket Filter -->
+                <StackPanel
+                    Grid.Column="1"
+                    VerticalAlignment="Center"
+                    Orientation="Horizontal"
+                    Spacing="6">
+                    <TextBlock
+                        VerticalAlignment="Center"
+                        FontSize="12"
+                        Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}"
+                        Text="Duration:" />
+                    <DropDownButton
+                        x:Name="DurationFilterButton"
+                        Style="{StaticResource AppToolbarButtonStyle}"
+                        MinWidth="140"
+                        HorizontalContentAlignment="Left"
+                        AutomationProperties.Name="Filter by duration">
+                        <TextBlock x:Name="DurationFilterText" FontSize="12" Text="All Durations" />
+                        <DropDownButton.Flyout>
+                            <MenuFlyout x:Name="DurationFilterFlyout" Placement="Bottom" Opening="DurationFilterFlyout_Opening" />
+                        </DropDownButton.Flyout>
+                    </DropDownButton>
+                </StackPanel>
+
+                <!-- Resolution Filter -->
+                <StackPanel
+                    Grid.Column="2"
+                    VerticalAlignment="Center"
+                    Orientation="Horizontal"
+                    Spacing="6">
+                    <TextBlock
+                        VerticalAlignment="Center"
+                        FontSize="12"
+                        Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}"
+                        Text="Resolution:" />
+                    <DropDownButton
+                        x:Name="ResolutionFilterButton"
+                        Style="{StaticResource AppToolbarButtonStyle}"
+                        MinWidth="110"
+                        HorizontalContentAlignment="Left"
+                        AutomationProperties.Name="Filter by resolution">
+                        <TextBlock x:Name="ResolutionFilterText" FontSize="12" Text="All" />
+                        <DropDownButton.Flyout>
+                            <MenuFlyout x:Name="ResolutionFilterFlyout" Placement="Bottom" Opening="ResolutionFilterFlyout_Opening" />
+                        </DropDownButton.Flyout>
+                    </DropDownButton>
+                </StackPanel>
+
+                <!-- Date Filter -->
+                <StackPanel
+                    Grid.Column="3"
+                    VerticalAlignment="Center"
+                    Orientation="Horizontal"
+                    Spacing="6">
+                    <TextBlock
+                        VerticalAlignment="Center"
+                        FontSize="12"
+                        Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}"
+                        Text="Date:" />
+                    <DropDownButton
+                        x:Name="DateFilterButton"
+                        Style="{StaticResource AppToolbarButtonStyle}"
+                        MinWidth="120"
+                        HorizontalContentAlignment="Left"
+                        AutomationProperties.Name="Filter by date">
+                        <TextBlock x:Name="DateFilterText" FontSize="12" Text="All Dates" />
+                        <DropDownButton.Flyout>
+                            <MenuFlyout Placement="Bottom">
+                                <RadioMenuFlyoutItem Text="All Dates" Tag="All" GroupName="DateFilter" IsChecked="True" Click="DateFilterItem_Click" />
+                                <RadioMenuFlyoutItem Text="Today" Tag="Today" GroupName="DateFilter" Click="DateFilterItem_Click" />
+                                <RadioMenuFlyoutItem Text="Past 7 days" Tag="Past7Days" GroupName="DateFilter" Click="DateFilterItem_Click" />
+                                <RadioMenuFlyoutItem Text="Past 30 days" Tag="Past30Days" GroupName="DateFilter" Click="DateFilterItem_Click" />
+                                <RadioMenuFlyoutItem Text="Past year" Tag="PastYear" GroupName="DateFilter" Click="DateFilterItem_Click" />
+                            </MenuFlyout>
+                        </DropDownButton.Flyout>
+                    </DropDownButton>
+                </StackPanel>
+
+                <!-- Tag Filter (spec §4.7) -->
+                <StackPanel
+                    Grid.Column="4"
+                    VerticalAlignment="Center"
+                    Orientation="Horizontal"
+                    Spacing="6">
+                    <TextBlock
+                        VerticalAlignment="Center"
+                        FontSize="12"
+                        Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}"
+                        Text="Tag:" />
+                    <DropDownButton
+                        x:Name="TagFilterButton"
+                        Style="{StaticResource AppToolbarButtonStyle}"
+                        MinWidth="130"
+                        HorizontalContentAlignment="Left"
+                        AutomationProperties.Name="Filter by tag">
+                        <TextBlock x:Name="TagFilterText" FontSize="12" Text="All Tags" TextTrimming="CharacterEllipsis" />
+                        <DropDownButton.Flyout>
+                            <MenuFlyout x:Name="TagFilterFlyout" Placement="Bottom" Opening="TagFilterFlyout_Opening" />
+                        </DropDownButton.Flyout>
+                    </DropDownButton>
+                </StackPanel>
+
+                <!-- Clear Filters Button -->
+                <Button
+                    Grid.Column="6"
+                    Style="{StaticResource AppToolbarButtonStyle}"
+                    Click="ClearFiltersButton_Click"
+                    Visibility="{x:Bind ViewModel.HasActiveFilters, Mode=OneWay}"
+                    ToolTipService.ToolTip="Reset search and all filters">
+                    <StackPanel Orientation="Horizontal" Spacing="4">
+                        <FontIcon Glyph="&#xE894;" FontSize="12" />
+                        <TextBlock FontSize="12" Text="Clear Filters" />
+                    </StackPanel>
+                </Button>
+
+                <!-- Sort Field & Direction -->
+                <StackPanel
+                    Grid.Column="7"
+                    VerticalAlignment="Center"
+                    Orientation="Horizontal"
+                    Spacing="6">
+                    <TextBlock
+                        VerticalAlignment="Center"
+                        FontSize="12"
+                        Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}"
+                        Text="Sort:" />
+                    <DropDownButton
+                        x:Name="SortFieldButton"
+                        Style="{StaticResource AppToolbarButtonStyle}"
+                        MinWidth="120"
+                        HorizontalContentAlignment="Left"
+                        AutomationProperties.Name="Sort field">
+                        <TextBlock x:Name="SortFieldText" FontSize="12" Text="None" />
+                        <DropDownButton.Flyout>
+                            <MenuFlyout Placement="Bottom">
+                                <RadioMenuFlyoutItem x:Name="SortByNoneItem" Text="None" Tag="None" GroupName="SortField" IsChecked="True" Click="SortFieldItem_Click" />
+                                <RadioMenuFlyoutItem x:Name="SortByNameItem" Text="Name" Tag="Name" GroupName="SortField" Click="SortFieldItem_Click" />
+                                <RadioMenuFlyoutItem x:Name="SortByDateItem" Text="Date" Tag="Date" GroupName="SortField" Click="SortFieldItem_Click" />
+                                <RadioMenuFlyoutItem x:Name="SortBySizeItem" Text="Size" Tag="Size" GroupName="SortField" Click="SortFieldItem_Click" />
+                                <RadioMenuFlyoutItem x:Name="SortByDurationItem" Text="Duration" Tag="Duration" GroupName="SortField" Click="SortFieldItem_Click" />
+                                <RadioMenuFlyoutItem x:Name="SortByResolutionItem" Text="Resolution" Tag="Resolution" GroupName="SortField" Click="SortFieldItem_Click" />
+                            </MenuFlyout>
+                        </DropDownButton.Flyout>
+                    </DropDownButton>
+                    <Button
+                        Style="{StaticResource AppToolbarButtonStyle}"
+                        Click="SortDirectionButton_Click"
+                        ToolTipService.ToolTip="Toggle Ascending / Descending">
+                        <StackPanel Orientation="Horizontal" Spacing="4">
+                            <FontIcon
+                                x:Name="SortDirectionIcon"
+                                Glyph="&#xE74A;"
+                                FontSize="12" />
+                            <TextBlock x:Name="SortDirectionText" FontSize="12" Text="Asc" />
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+
+            </Grid>
+        </ScrollViewer>
+    </Border>
+
+        <!-- In-App Notification InfoBar.
+             Floats over the content surface instead of occupying row 2. Row 2 is Auto-sized, so the
+             bar used to shove the entire video grid down on the way in and yank it back up on the
+             way out - a full relayout of the visible tiles for every notification. Overlaying it on
+             row 3 with a top alignment and a z-index keeps the grid completely still, matching how
+             TransferQueueControl already floats. Spec §4.2. -->
+        <InfoBar
+            Grid.Row="3"
+            VerticalAlignment="Top"
+            HorizontalAlignment="Stretch"
+            MaxWidth="720"
+            Canvas.ZIndex="90"
+            Margin="16,8,16,0"
+            IsOpen="{x:Bind ViewModel.IsInfoBarOpen, Mode=TwoWay}"
+            Message="{x:Bind ViewModel.InfoBarMessage, Mode=OneWay}"
+            Severity="{x:Bind ViewModel.InfoBarSeverity, Mode=OneWay}"
+            Title="{x:Bind ViewModel.InfoBarTitle, Mode=OneWay}">
+            <InfoBar.ActionButton>
+                <Button
+                    Content="{x:Bind ViewModel.InfoBarActionButtonContent, Mode=OneWay}"
+                    Command="{x:Bind ViewModel.InfoBarActionCommand, Mode=OneWay}"
+                    Visibility="{x:Bind ViewModel.InfoBarActionButtonVisibility, Mode=OneWay}" />
+            </InfoBar.ActionButton>
+        </InfoBar>
+
+        <!-- Main Browsing Content Surface (Browse Mode) -->
+        <Grid x:Name="BrowseSurfaceGrid" Grid.Row="3" Margin="16,12" Visibility="{x:Bind ViewModel.IsBrowseView, Mode=OneWay}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition x:Name="LeftRailColumn" Width="300" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <!-- Left Rail: Pinned Target Folders & Filesystem Tree Browser -->
+            <controls:LeftRailControl
+                x:Name="LeftRailControlView"
+                Grid.Column="0"
+                Margin="0,0,12,0"
+                ViewModel="{x:Bind ViewModel.LeftRail}" />
+
+            <!-- Main Browsing Views (Grid / List) or First-Run Guided Prompt -->
+            <Grid Grid.Column="1">
+                <!-- Guided First-Run / Empty State Panel (spec §4.12) -->
+                <StackPanel
+                    x:Name="FirstRunPanel"
+                    Canvas.ZIndex="10"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    Spacing="16"
+                    Visibility="{x:Bind ViewModel.HasSourceFolders, Mode=OneWay, Converter={StaticResource InverseBoolConverter}}">
+                    <FontIcon Glyph="&#xE8B7;" FontSize="64" Foreground="{ThemeResource SystemControlHighlightAccentBrush}" />
+                    <TextBlock Text="Welcome to ClipView" FontSize="22" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                    <TextBlock
+                        Text="No source folders have been added yet. Add your first folder containing video files to start scanning and organizing your library."
+                        FontSize="14"
+                        Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}"
+                        HorizontalAlignment="Center"
+                        TextAlignment="Center"
+                        MaxWidth="460"
+                        TextWrapping="Wrap" />
+                    <Button
+                        Click="FirstRunAddFolder_Click"
+                        Style="{StaticResource AccentButtonStyle}"
+                        HorizontalAlignment="Center"
+                        Padding="16,8">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <FontIcon Glyph="&#xE710;" FontSize="16" />
+                            <TextBlock Text="Add First Folder" FontSize="14" FontWeight="SemiBold" />
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+                <!-- 1. Thumbnail Grid View (Virtualized GridView) -->
+                <GridView
+                    x:Name="MainGridView"
+                    CanDragItems="True"
+                    ContainerContentChanging="VideoList_ContainerContentChanging"
+                    DragItemsStarting="List_DragItemsStarting"
+                    DragStarting="List_DragStarting"
+                    DoubleTapped="Item_DoubleTapped"
+                    ItemsSource="{x:Bind ViewModel.VirtualCollection}"
+                    KeyDown="List_KeyDown"
+                    Loaded="MainGridView_Loaded"
+                    PointerWheelChanged="MainGridView_PointerWheelChanged"
+                    SelectionChanged="List_SelectionChanged"
+                    SelectionMode="Extended"
+                    SizeChanged="MainGridView_SizeChanged"
+                    RightTapped="List_RightTapped"
+                    Visibility="{x:Bind ViewModel.IsGridView, Mode=OneWay}">
+                    <GridView.ContextFlyout>
+                        <MenuFlyout x:Name="GridContextMenu" Opening="VideoContextMenu_Opening">
+                            <MenuFlyoutSubItem x:Name="GridAddToFolderSubMenu" Text="Add to folder">
+                                <MenuFlyoutSubItem.Icon>
+                                    <FontIcon Glyph="&#xE8B7;" />
+                                </MenuFlyoutSubItem.Icon>
+                            </MenuFlyoutSubItem>
+                            <MenuFlyoutSubItem x:Name="GridSmartSortSubMenu" Text="Smart-sort">
+                                <MenuFlyoutSubItem.Icon>
+                                    <FontIcon Glyph="&#xE8D6;" />
+                                </MenuFlyoutSubItem.Icon>
+                                <MenuFlyoutItem Text="Resolution" Click="SmartSortResolution_Click">
+                                    <MenuFlyoutItem.Icon>
+                                        <FontIcon Glyph="&#xE790;" />
+                                    </MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                                <MenuFlyoutItem Text="Duration bucket" Click="SmartSortDuration_Click">
+                                    <MenuFlyoutItem.Icon>
+                                        <FontIcon Glyph="&#xE823;" />
+                                    </MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                                <MenuFlyoutItem Text="File date (Month)" Click="SmartSortFileDateMonth_Click">
+                                    <MenuFlyoutItem.Icon>
+                                        <FontIcon Glyph="&#xE787;" />
+                                    </MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                                <MenuFlyoutItem Text="File date (Week)" Click="SmartSortFileDateWeek_Click">
+                                    <MenuFlyoutItem.Icon>
+                                        <FontIcon Glyph="&#xE787;" />
+                                    </MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                                <MenuFlyoutItem Text="File size" Click="SmartSortFileSize_Click">
+                                    <MenuFlyoutItem.Icon>
+                                        <FontIcon Glyph="&#xE8B9;" />
+                                    </MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                            </MenuFlyoutSubItem>
+                            <MenuFlyoutSubItem x:Name="GridTagsSubMenu" Text="Tags">
+                                <MenuFlyoutSubItem.Icon>
+                                    <FontIcon Glyph="&#xE8EC;" />
+                                </MenuFlyoutSubItem.Icon>
+                            </MenuFlyoutSubItem>
+                            <MenuFlyoutSeparator />
+                            <MenuFlyoutItem x:Name="GridRenameMenuItem" Text="Rename..." Click="RenameMenuItem_Click">
+                                <MenuFlyoutItem.Icon>
+                                    <FontIcon Glyph="&#xE8AC;" />
+                                </MenuFlyoutItem.Icon>
+                            </MenuFlyoutItem>
+                            <MenuFlyoutItem x:Name="GridCreateFolderMenuItem" Text="Create new folder..." Click="CreateFolderMenuItem_Click">
+                                <MenuFlyoutItem.Icon>
+                                    <FontIcon Glyph="&#xE8F4;" />
+                                </MenuFlyoutItem.Icon>
+                            </MenuFlyoutItem>
+                            <MenuFlyoutSeparator />
+                            <MenuFlyoutItem x:Name="GridDeleteMenuItem" Text="Delete" Click="DeleteMenuItem_Click">
+                                <MenuFlyoutItem.Icon>
+                                    <FontIcon Glyph="&#xE74D;" />
+                                </MenuFlyoutItem.Icon>
+                            </MenuFlyoutItem>
+                            <MenuFlyoutItem x:Name="GridViewInfoMenuItem" Text="View info" Click="ViewInfoMenuItem_Click">
+                                <MenuFlyoutItem.Icon>
+                                    <FontIcon Glyph="&#xE946;" />
+                                </MenuFlyoutItem.Icon>
+                            </MenuFlyoutItem>
+                        </MenuFlyout>
+                    </GridView.ContextFlyout>
+                    <!-- ItemHeight/ItemWidth are the zoom level and are rewritten from code-behind
+                         (ApplyGridZoom); the values here are the default step. -->
+                    <GridView.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <ItemsWrapGrid
+                                ItemHeight="195"
+                                ItemWidth="260"
+                                MaximumRowsOrColumns="-1"
+                                Orientation="Horizontal" />
+                        </ItemsPanelTemplate>
+                    </GridView.ItemsPanel>
+                    <!-- Stretch the container to the panel's cell so a tile actually takes the size
+                         the zoom level asks for, instead of sitting at its own desired size. -->
+                    <GridView.ItemContainerStyle>
+                        <Style TargetType="GridViewItem">
+                            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                            <Setter Property="VerticalContentAlignment" Value="Stretch" />
+                            <Setter Property="Padding" Value="0" />
+                            <Setter Property="Margin" Value="2" />
+                        </Style>
+                    </GridView.ItemContainerStyle>
+                    <GridView.ItemTemplate>
+                        <DataTemplate x:DataType="vm:VideoDisplayModel">
+                            <Grid
+                                Padding="8"
+                                Background="{ThemeResource SystemControlBackgroundChromeMediumBrush}"
+                                BorderBrush="{ThemeResource SystemControlForegroundBaseLowBrush}"
+                                BorderThickness="1"
+                                CornerRadius="8">
+                                <!-- The preview row takes the remaining height rather than a fixed
+                                     120px, so the thumbnail grows and shrinks with the zoom level
+                                     instead of leaving a band of dead space in a larger tile. -->
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="*" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+
+                                <!-- Thumbnail / Scrub Preview Container -->
+                                <Border
+                                    Grid.Row="0"
+                                    Background="{ThemeResource SystemControlBackgroundChromeMediumBrush}"
+                                    CornerRadius="4"
+                                    PointerEntered="Tile_PointerEntered"
+                                    PointerExited="Tile_PointerExited"
+                                    PointerMoved="Tile_PointerMoved">
+                                    <Grid>
+                                        <FontIcon
+                                            HorizontalAlignment="Center"
+                                            VerticalAlignment="Center"
+                                            Glyph="&#xE714;"
+                                            FontSize="36"
+                                            Foreground="{ThemeResource SystemControlForegroundBaseLowBrush}"
+                                            Visibility="{x:Bind HasThumbnail, Mode=OneWay, Converter={StaticResource InverseBoolConverter}}" />
+
+                                        <!-- Display Image (Thumbnail or Hover Scrub Frame) -->
+                                        <Image
+                                            Source="{x:Bind CurrentImageSource, Mode=OneWay}"
+                                            Stretch="UniformToFill"
+                                            Visibility="{x:Bind HasThumbnail, Mode=OneWay}" />
+
+                                        <!-- Duration Tag Badge -->
+                                        <Border
+                                            Margin="6"
+                                            Padding="6,2"
+                                            HorizontalAlignment="Right"
+                                            VerticalAlignment="Bottom"
+                                            Background="#CC000000"
+                                            CornerRadius="3">
+                                            <!-- x:Phase defers this binding past the first pass so a
+                                                 fast scroll realizes the thumbnail first. Only Text
+                                                 and ItemsSource bindings are phased; the Visibility
+                                                 ones stay at phase 0 so nothing flashes in the wrong
+                                                 state before its phase runs. -->
+                                            <TextBlock
+                                                x:Phase="1"
+                                                FontSize="11"
+                                                FontWeight="SemiBold"
+                                                Foreground="White"
+                                                Text="{x:Bind FormattedDuration, Mode=OneWay}" />
+                                        </Border>
+
+                                        <!-- Multi-Selection Indicator Badge -->
+                                        <Border
+                                            Margin="6"
+                                            Width="22"
+                                            Height="22"
+                                            CornerRadius="11"
+                                            HorizontalAlignment="Right"
+                                            VerticalAlignment="Top"
+                                            Background="{ThemeResource SystemControlHighlightAccentBrush}"
+                                            Visibility="{x:Bind IsSelected, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                                            <FontIcon Glyph="&#xE73E;" FontSize="11" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                        </Border>
+
+                                        <!-- Tag Color Badges on Tile (spec §4.7) -->
+                                        <ItemsControl
+                                            x:Phase="2"
+                                            Margin="6"
+                                            HorizontalAlignment="Left"
+                                            VerticalAlignment="Bottom"
+                                            ItemsSource="{x:Bind Tags, Mode=OneWay}">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate>
+                                                    <StackPanel Orientation="Horizontal" Spacing="3" />
+                                                </ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate x:DataType="models:Tag">
+                                                    <Border
+                                                        Width="10"
+                                                        Height="10"
+                                                        CornerRadius="5"
+                                                        Background="{x:Bind Color, Converter={StaticResource TagColorToBrushConverter}}"
+                                                        ToolTipService.ToolTip="{x:Bind Name}" />
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+
+                                        <!-- Pending Probe Indicator -->
+                                        <Border
+                                            Margin="6"
+                                            Padding="6,2"
+                                            HorizontalAlignment="Left"
+                                            VerticalAlignment="Top"
+                                            Background="#99000000"
+                                            CornerRadius="3"
+                                            Visibility="{x:Bind IsPendingProbe, Mode=OneWay}">
+                                            <StackPanel Orientation="Horizontal" Spacing="4">
+                                                <!-- IsActive is bound rather than hardcoded: a
+                                                     collapsed parent stops the ring being drawn but
+                                                     not its composition animation, so every realized
+                                                     tile in the grid kept one ticking whether or not
+                                                     it was probing. -->
+                                                <ProgressRing
+                                                    Width="10"
+                                                    Height="10"
+                                                    IsActive="{x:Bind IsPendingProbe, Mode=OneWay}"
+                                                    Foreground="White" />
+                                                <TextBlock
+                                                    FontSize="10"
+                                                    Foreground="White"
+                                                    Text="PROBING" />
+                                            </StackPanel>
+                                        </Border>
+                                    </Grid>
+                                </Border>
+
+                                <!-- Title / Filename -->
+                                <TextBlock
+                                    Grid.Row="1"
+                                    Margin="0,6,0,2"
+                                    FontSize="13"
+                                    FontWeight="Medium"
+                                    Text="{x:Bind Filename}"
+                                    TextTrimming="CharacterEllipsis"
+                                    ToolTipService.ToolTip="{x:Bind Filename}" />
+
+                                <!-- Metadata Row (Resolution, Size, Date) -->
+                                <Grid Grid.Row="2">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock
+                                        x:Phase="1"
+                                        Grid.Column="0"
+                                        FontSize="11"
+                                        Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}"
+                                        Text="{x:Bind FormattedResolution, Mode=OneWay}" />
+                                    <TextBlock
+                                        x:Phase="1"
+                                        Grid.Column="1"
+                                        FontSize="11"
+                                        Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}"
+                                        Text="{x:Bind FormattedSize, Mode=OneWay}" />
+                                </Grid>
+                            </Grid>
+                        </DataTemplate>
+                    </GridView.ItemTemplate>
+                </GridView>
+
+                <!-- 2. Metadata List View (Virtualized ListView) -->
+                <Grid Visibility="{x:Bind ViewModel.IsListView, Mode=OneWay}">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <!-- List Column Header Bar -->
+                    <Border
+                        Grid.Row="0"
+                        Padding="12,8"
+                        Background="{ThemeResource SystemControlBackgroundChromeMediumBrush}"
+                        BorderBrush="{ThemeResource SystemControlForegroundBaseLowBrush}"
+                        BorderThickness="0,0,0,1">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="110" />
+                                <ColumnDefinition Width="130" />
+                                <ColumnDefinition Width="110" />
+                                <ColumnDefinition Width="150" />
+                            </Grid.ColumnDefinitions>
+
+                            <Button
+                                Grid.Column="0"
+                                Padding="0"
+                                HorizontalAlignment="Left"
+                                Background="Transparent"
+                                BorderThickness="0"
+                                Click="HeaderColumn_Click"
+                                Tag="Name">
+                                <TextBlock
+                                    FontSize="12"
+                                    FontWeight="SemiBold"
+                                    Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}"
+                                    Text="NAME" />
+                            </Button>
+                            <Button
+                                Grid.Column="1"
+                                Padding="0"
+                                HorizontalAlignment="Left"
+                                Background="Transparent"
+                                BorderThickness="0"
+                                Click="HeaderColumn_Click"
+                                Tag="Duration">
+                                <TextBlock
+                                    FontSize="12"
+                                    FontWeight="SemiBold"
+                                    Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}"
+                                    Text="DURATION" />
+                            </Button>
+                            <Button
+                                Grid.Column="2"
+                                Padding="0"
+                                HorizontalAlignment="Left"
+                                Background="Transparent"
+                                BorderThickness="0"
+                                Click="HeaderColumn_Click"
+                                Tag="Resolution">
+                                <TextBlock
+                                    FontSize="12"
+                                    FontWeight="SemiBold"
+                                    Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}"
+                                    Text="RESOLUTION" />
+                            </Button>
+                            <Button
+                                Grid.Column="3"
+                                Padding="0"
+                                HorizontalAlignment="Left"
+                                Background="Transparent"
+                                BorderThickness="0"
+                                Click="HeaderColumn_Click"
+                                Tag="Size">
+                                <TextBlock
+                                    FontSize="12"
+                                    FontWeight="SemiBold"
+                                    Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}"
+                                    Text="SIZE" />
+                            </Button>
+                            <Button
+                                Grid.Column="4"
+                                Padding="0"
+                                HorizontalAlignment="Left"
+                                Background="Transparent"
+                                BorderThickness="0"
+                                Click="HeaderColumn_Click"
+                                Tag="Date">
+                                <TextBlock
+                                    FontSize="12"
+                                    FontWeight="SemiBold"
+                                    Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}"
+                                    Text="DATE MODIFIED" />
+                            </Button>
+                        </Grid>
+                    </Border>
+
+                    <!-- Virtualized ListView -->
+                    <ListView
+                        x:Name="MainListView"
+                        Grid.Row="1"
+                        CanDragItems="True"
+                        ContainerContentChanging="VideoList_ContainerContentChanging"
+                        DragItemsStarting="List_DragItemsStarting"
+                        DragStarting="List_DragStarting"
+                        DoubleTapped="Item_DoubleTapped"
+                        ItemsSource="{x:Bind ViewModel.VirtualCollection}"
+                        KeyDown="List_KeyDown"
+                        SelectionChanged="List_SelectionChanged"
+                        SelectionMode="Extended"
+                        RightTapped="List_RightTapped">
+                        <ListView.ContextFlyout>
+                            <MenuFlyout x:Name="ListContextMenu" Opening="VideoContextMenu_Opening">
+                                <MenuFlyoutSubItem x:Name="ListAddToFolderSubMenu" Text="Add to folder">
+                                    <MenuFlyoutSubItem.Icon>
+                                        <FontIcon Glyph="&#xE8B7;" />
+                                    </MenuFlyoutSubItem.Icon>
+                                </MenuFlyoutSubItem>
+                                <MenuFlyoutSubItem x:Name="ListSmartSortSubMenu" Text="Smart-sort">
+                                    <MenuFlyoutSubItem.Icon>
+                                        <FontIcon Glyph="&#xE8D6;" />
+                                    </MenuFlyoutSubItem.Icon>
+                                    <MenuFlyoutItem Text="Resolution" Click="SmartSortResolution_Click">
+                                        <MenuFlyoutItem.Icon>
+                                            <FontIcon Glyph="&#xE790;" />
+                                        </MenuFlyoutItem.Icon>
+                                    </MenuFlyoutItem>
+                                    <MenuFlyoutItem Text="Duration bucket" Click="SmartSortDuration_Click">
+                                        <MenuFlyoutItem.Icon>
+                                            <FontIcon Glyph="&#xE823;" />
+                                        </MenuFlyoutItem.Icon>
+                                    </MenuFlyoutItem>
+                                    <MenuFlyoutItem Text="File date (Month)" Click="SmartSortFileDateMonth_Click">
+                                        <MenuFlyoutItem.Icon>
+                                            <FontIcon Glyph="&#xE787;" />
+                                        </MenuFlyoutItem.Icon>
+                                    </MenuFlyoutItem>
+                                    <MenuFlyoutItem Text="File date (Week)" Click="SmartSortFileDateWeek_Click">
+                                        <MenuFlyoutItem.Icon>
+                                            <FontIcon Glyph="&#xE787;" />
+                                        </MenuFlyoutItem.Icon>
+                                    </MenuFlyoutItem>
+                                    <MenuFlyoutItem Text="File size" Click="SmartSortFileSize_Click">
+                                        <MenuFlyoutItem.Icon>
+                                            <FontIcon Glyph="&#xE8B9;" />
+                                        </MenuFlyoutItem.Icon>
+                                    </MenuFlyoutItem>
+                                </MenuFlyoutSubItem>
+                                <MenuFlyoutSubItem x:Name="ListTagsSubMenu" Text="Tags">
+                                    <MenuFlyoutSubItem.Icon>
+                                        <FontIcon Glyph="&#xE8EC;" />
+                                    </MenuFlyoutSubItem.Icon>
+                                </MenuFlyoutSubItem>
+                                <MenuFlyoutSeparator />
+                                <MenuFlyoutItem x:Name="ListRenameMenuItem" Text="Rename..." Click="RenameMenuItem_Click">
+                                    <MenuFlyoutItem.Icon>
+                                        <FontIcon Glyph="&#xE8AC;" />
+                                    </MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                                <MenuFlyoutItem x:Name="ListCreateFolderMenuItem" Text="Create new folder..." Click="CreateFolderMenuItem_Click">
+                                    <MenuFlyoutItem.Icon>
+                                        <FontIcon Glyph="&#xE8F4;" />
+                                    </MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                                <MenuFlyoutSeparator />
+                                <MenuFlyoutItem x:Name="ListDeleteMenuItem" Text="Delete" Click="DeleteMenuItem_Click">
+                                    <MenuFlyoutItem.Icon>
+                                        <FontIcon Glyph="&#xE74D;" />
+                                    </MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                                <MenuFlyoutItem x:Name="ListViewInfoMenuItem" Text="View info" Click="ViewInfoMenuItem_Click">
+                                    <MenuFlyoutItem.Icon>
+                                        <FontIcon Glyph="&#xE946;" />
+                                    </MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                            </MenuFlyout>
+                        </ListView.ContextFlyout>
+                        <ListView.ItemContainerStyle>
+                            <Style TargetType="ListViewItem">
+                                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                <Setter Property="Padding" Value="12,0" />
+                                <Setter Property="MinHeight" Value="36" />
+                            </Style>
+                        </ListView.ItemContainerStyle>
+                        <ListView.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <ItemsStackPanel Orientation="Vertical" />
+                            </ItemsPanelTemplate>
+                        </ListView.ItemsPanel>
+                        <ListView.ItemTemplate>
+                            <DataTemplate x:DataType="vm:VideoDisplayModel">
+                                <Grid Padding="0,6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="110" />
+                                    <ColumnDefinition Width="130" />
+                                    <ColumnDefinition Width="110" />
+                                    <ColumnDefinition Width="150" />
+                                </Grid.ColumnDefinitions>
+
+                                <!-- Filename with Icon and Tags -->
+                                <StackPanel
+                                    Grid.Column="0"
+                                    VerticalAlignment="Center"
+                                    Orientation="Horizontal"
+                                    Spacing="8">
+                                    <FontIcon
+                                        Glyph="&#xE714;"
+                                        FontSize="16"
+                                        Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}" />
+                                    <TextBlock
+                                        VerticalAlignment="Center"
+                                        FontSize="13"
+                                        Text="{x:Bind Filename}"
+                                        TextTrimming="CharacterEllipsis" />
+                                    <ItemsControl ItemsSource="{x:Bind Tags, Mode=OneWay}" VerticalAlignment="Center">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <StackPanel Orientation="Horizontal" Spacing="4" />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="models:Tag">
+                                                <Border
+                                                    Padding="6,2"
+                                                    CornerRadius="4"
+                                                    Background="{x:Bind Color, Converter={StaticResource TagColorToBrushConverter}}"
+                                                    ToolTipService.ToolTip="{x:Bind Name}">
+                                                    <TextBlock
+                                                        FontSize="10"
+                                                        Foreground="White"
+                                                        FontWeight="Medium"
+                                                        Text="{x:Bind Name}" />
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+
+                                <!-- Duration -->
+                                <TextBlock
+                                    Grid.Column="1"
+                                    VerticalAlignment="Center"
+                                    FontSize="12"
+                                    Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}"
+                                    Text="{x:Bind FormattedDuration, Mode=OneWay}" />
+
+                                <!-- Resolution -->
+                                <TextBlock
+                                    Grid.Column="2"
+                                    VerticalAlignment="Center"
+                                    FontSize="12"
+                                    Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}"
+                                    Text="{x:Bind FormattedResolution, Mode=OneWay}" />
+
+                                <!-- Size -->
+                                <TextBlock
+                                    Grid.Column="3"
+                                    VerticalAlignment="Center"
+                                    FontSize="12"
+                                    Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}"
+                                    Text="{x:Bind FormattedSize, Mode=OneWay}" />
+
+                                <!-- Date Modified -->
+                                <TextBlock
+                                    Grid.Column="4"
+                                    VerticalAlignment="Center"
+                                    FontSize="12"
+                                    Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}"
+                                    Text="{x:Bind FormattedDate, Mode=OneWay}" />
+                            </Grid>
+                        </DataTemplate>
+                    </ListView.ItemTemplate>
+                </ListView>
+            </Grid>
+
+                <!-- No-results state (spec §4.12). Folders are added and scanned, but the current
+                     search/filter combination matches nothing. Previously this was an unexplained
+                     blank pane, indistinguishable from a library that had failed to load. Declared
+                     after the grid and list so it draws over whichever of them is showing. -->
+                <StackPanel
+                    x:Name="NoResultsPanel"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    Spacing="12"
+                    MaxWidth="420"
+                    Visibility="{x:Bind ViewModel.HasNoResults, Mode=OneWay}">
+                    <FontIcon Glyph="&#xE721;" FontSize="40" Foreground="{ThemeResource SystemControlForegroundBaseMediumLowBrush}" />
+                    <TextBlock
+                        Text="No videos match your filters"
+                        FontSize="16"
+                        FontWeight="SemiBold"
+                        HorizontalAlignment="Center" />
+                    <TextBlock
+                        Text="Try clearing the search box or resetting the filters in the bar above."
+                        FontSize="13"
+                        Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}"
+                        HorizontalAlignment="Center"
+                        TextAlignment="Center"
+                        TextWrapping="Wrap" />
+                    <Button
+                        Click="ClearFiltersButton_Click"
+                        HorizontalAlignment="Center"
+                        Style="{StaticResource AppToolbarButtonStyle}">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <FontIcon Glyph="&#xE894;" FontSize="13" />
+                            <TextBlock Text="Clear Filters" FontSize="12" />
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+
+            <!-- Inline full-playback surface (spec §4.3). Declared last in the pane so it covers the
+                 grid/list while a video is open, leaving the rail, toolbar and status bar usable.
+                 x:Load="False" keeps libVLC and this visual tree off the startup path entirely; it is
+                 realised by FindName the first time a video is opened (spec §6). -->
+            <controls:InlinePlayerControl
+                x:Name="InlinePlayer"
+                x:Load="False" />
+            </Grid>
+        </Grid>
+
+        <!-- Separate Duplicate Detection Surface (Duplicates Mode)
+             x:Load defers construction until the duplicates view is first opened. This panel was
+             previously parsed and realised on every cold start even though the browse view is the
+             default, which put its whole visual tree on the startup critical path (spec §6). -->
+        <controls:DuplicatesControl
+            x:Name="DuplicatesSurface"
+            x:Load="{x:Bind ViewModel.IsDuplicatesView, Mode=OneWay}"
+            Grid.Row="3"
+            Margin="16,12"
+            ViewModel="{x:Bind ViewModel.DuplicateViewModel, Mode=OneWay}"
+            Visibility="{x:Bind ViewModel.IsDuplicatesView, Mode=OneWay}" />
+
+        <!-- Unified Problem Files & Conflicts Surface (spec §4.12)
+             Deferred for the same reason as the duplicates surface above (spec §6). -->
+        <controls:ProblemFilesControl
+            x:Name="ProblemFilesSurface"
+            x:Load="{x:Bind ViewModel.IsProblemFilesView, Mode=OneWay}"
+            Grid.Row="3"
+            Margin="16,12"
+            ViewModel="{x:Bind ViewModel, Mode=OneWay}"
+            Visibility="{x:Bind ViewModel.IsProblemFilesView, Mode=OneWay}" />
+
+        <!-- Bottom Status Bar with Bottom-Left View Mode Switcher & Bottom-Right Zoom Slider (Lightroom Style) -->
+        <Border
+            x:Name="StatusBar"
+            Grid.Row="4"
+            Padding="12,6"
+            Background="{ThemeResource SystemControlBackgroundChromeMediumBrush}"
+            BorderBrush="{ThemeResource SystemControlForegroundBaseLowBrush}"
+            BorderThickness="0,1,0,0">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <!-- Bottom-Left View Mode Switcher (Grid, List, Single View) -->
+                <Border Grid.Column="0" Style="{StaticResource AppSegmentedBarStyle}" Margin="0,0,16,0" VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal" Spacing="2">
+                        <ToggleButton
+                            x:Name="GridViewModeButton"
+                            Style="{StaticResource AppSegmentedButtonStyle}"
+                            Click="GridViewModeButton_Click"
+                            IsChecked="{x:Bind ViewModel.IsGridView, Mode=OneWay}"
+                            AutomationProperties.Name="Grid view (G)"
+                            ToolTipService.ToolTip="Grid view (G)">
+                            <FontIcon Glyph="&#xE80A;" FontSize="13" />
+                        </ToggleButton>
+                        <ToggleButton
+                            x:Name="ListViewModeButton"
+                            Style="{StaticResource AppSegmentedButtonStyle}"
+                            Click="ListViewModeButton_Click"
+                            IsChecked="{x:Bind ViewModel.IsListView, Mode=OneWay}"
+                            AutomationProperties.Name="List view (L)"
+                            ToolTipService.ToolTip="List view (L)">
+                            <FontIcon Glyph="&#xEA37;" FontSize="13" />
+                        </ToggleButton>
+                    </StackPanel>
+                </Border>
+
+                <!-- Center Status -->
+                <TextBlock
+                    Grid.Column="1"
+                    VerticalAlignment="Center"
+                    FontSize="12"
+                    Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}"
+                    Text="{x:Bind ViewModel.StatusMessage, Mode=OneWay}" />
+
+                <!-- Selection Count -->
+                <TextBlock
+                    Grid.Column="2"
+                    VerticalAlignment="Center"
+                    Margin="0,0,16,0"
+                    FontSize="12"
+                    Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}"
+                    Text="{x:Bind ViewModel.SelectedCountText, Mode=OneWay}" />
+
+                <!-- Bottom-Right Thumbnail Zoom Slider (Lightroom Style) -->
+                <StackPanel
+                    Grid.Column="3"
+                    Orientation="Horizontal"
+                    Spacing="6"
+                    VerticalAlignment="Center"
+                    Visibility="{x:Bind ViewModel.IsGridView, Mode=OneWay}">
+                    <FontIcon
+                        Glyph="&#xE71F;"
+                        FontSize="11"
+                        Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}"
+                        ToolTipService.ToolTip="Small thumbnails" />
+                    <Slider
+                        x:Name="GridZoomSlider"
+                        Width="110"
+                        Minimum="0"
+                        Maximum="100"
+                        StepFrequency="1"
+                        SmallChange="5"
+                        LargeChange="15"
+                        ValueChanged="GridZoomSlider_ValueChanged"
+                        VerticalAlignment="Center"
+                        AutomationProperties.Name="Thumbnail size slider"
+                        ToolTipService.ToolTip="Thumbnail zoom slider (Ctrl + mouse wheel)" />
+                    <FontIcon
+                        Glyph="&#xE71E;"
+                        FontSize="14"
+                        Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}"
+                        ToolTipService.ToolTip="Large thumbnails" />
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- Implements spec §4.4: Transfer Queue - Visible progress overlay control.
+             x:Load keeps the overlay off the startup path; it is realised the first time a
+             transfer actually starts, which is the only time it has anything to show (spec §6). -->
+        <controls:TransferQueueControl
+            x:Name="TransferQueueOverlay"
+            x:Load="{x:Bind ViewModel.TransferQueue.IsVisible, Mode=OneWay}"
+            Grid.RowSpan="5"
+            Canvas.ZIndex="100" />
+    </Grid>
+</Page>

@@ -1,0 +1,33 @@
+<UserControl
+    x:Class="VideoSorter.App.Controls.TransferQueueControl"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d">
+
+    <Grid Visibility="{x:Bind ViewModel.IsVisible, Mode=OneWay}"
+          Margin="16" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+          MaxWidth="420" MinWidth="340">
+        <Border Background="{ThemeResource SystemControlBackgroundChromeMediumBrush}"
+                CornerRadius="8"
+                BorderThickness="1"
+                BorderBrush="{ThemeResource SystemControlForegroundBaseLowBrush}"
+                Padding="16">
+            <StackPanel Spacing="8">
+                <Grid>
+                    <TextBlock Text="File Transfer" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                    <Button Content="Cancel" Command="{x:Bind ViewModel.CancelCommand}" HorizontalAlignment="Right" Padding="12,4"/>
+                </Grid>
+
+                <TextBlock Text="{x:Bind ViewModel.StatusText, Mode=OneWay}" FontSize="14" TextTrimming="CharacterEllipsis"/>
+
+                <ProgressBar Value="{x:Bind ViewModel.OverallProgressPercent, Mode=OneWay}" Maximum="100" Height="8"/>
+
+                <TextBlock Text="{x:Bind ViewModel.CurrentFileName, Mode=OneWay}" FontSize="12" Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}" TextTrimming="CharacterEllipsis"/>
+
+                <ProgressBar Value="{x:Bind ViewModel.CurrentFileProgressPercent, Mode=OneWay}" Maximum="100" Height="4"/>
+            </StackPanel>
+        </Border>
+    </Grid>
+</UserControl>

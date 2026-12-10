@@ -1,0 +1,120 @@
+<Window
+    x:Class="VideoSorter.App.PlaybackWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d"
+    Title="Video Playback">
+
+    <!-- KeyDown is attached in code-behind with handledEventsToo so shortcuts still arrive when a
+         Button or Slider has already marked the key handled. IsTabStop lets the grid take focus
+         back after a presenter change, which is what makes shortcuts work in fullscreen. Spec §4.3. -->
+    <Grid x:Name="RootGrid" Background="{ThemeResource ApplicationPageBackgroundThemeBrush}" IsTabStop="True">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- Top Title Bar Overlay -->
+        <Grid Grid.Row="0" Background="{ThemeResource SystemControlBackgroundChromeMediumBrush}" BorderBrush="{ThemeResource SystemControlForegroundBaseLowBrush}" BorderThickness="0,0,0,1" Padding="12,4">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBlock x:Name="TitleTextBlock" Grid.Column="0" Text="Playback" Foreground="{ThemeResource TextFillColorPrimaryBrush}" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+            <Button x:Name="ReturnToAppTitleButton" Grid.Column="1" Click="ReturnToAppButton_Click" Background="{ThemeResource ControlFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" Padding="8,3" CornerRadius="4" ToolTipService.ToolTip="Return to Application view">
+                <StackPanel Orientation="Horizontal" Spacing="5">
+                    <FontIcon Glyph="&#xE749;" FontSize="11" Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
+                    <TextBlock Text="Return to App" Foreground="{ThemeResource TextFillColorPrimaryBrush}" FontSize="11" VerticalAlignment="Center" />
+                </StackPanel>
+            </Button>
+        </Grid>
+
+        <!-- Video Player View Container -->
+        <Grid Grid.Row="1" x:Name="VideoContainer" Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
+            <Grid x:Name="PlayerContainer" Background="Transparent" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" />
+        </Grid>
+
+        <!-- Bottom Playback Control Bar -->
+        <Grid Grid.Row="2" Background="{ThemeResource SystemControlBackgroundChromeMediumBrush}" BorderBrush="{ThemeResource SystemControlForegroundBaseLowBrush}" BorderThickness="0,1,0,0" Padding="12,4,12,6">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <!-- Scrub Bar & Time Display -->
+            <Grid Grid.Row="0" Margin="0,0,0,2">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <TextBlock x:Name="CurrentTimeTextBlock" Grid.Column="0" Text="00:00" Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontSize="11" FontFamily="Consolas" VerticalAlignment="Center" Margin="0,0,8,0" />
+                
+                <!-- Pointer events are attached in code-behind with handledEventsToo: Slider's own
+                     class handler marks them handled first, so markup handlers never ran. Spec §4.3. -->
+                <Slider x:Name="ScrubSlider" Grid.Column="1" Minimum="0" Maximum="100" StepFrequency="0.1" Value="0" VerticalAlignment="Center" ValueChanged="ScrubSlider_ValueChanged" />
+                
+                <TextBlock x:Name="TotalTimeTextBlock" Grid.Column="2" Text="00:00" Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontSize="11" FontFamily="Consolas" VerticalAlignment="Center" Margin="8,0,0,0" />
+            </Grid>
+
+            <!-- Controls Row -->
+            <Grid Grid.Row="1">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <!-- Left Controls: Play/Pause, Stop -->
+                <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="4">
+                    <Button x:Name="PlayPauseButton" Click="PlayPauseButton_Click" Width="28" Height="28" Padding="0" CornerRadius="4" ToolTipService.ToolTip="Play/Pause (Space)">
+                        <FontIcon x:Name="PlayPauseIcon" Glyph="&#xE103;" FontSize="12" />
+                    </Button>
+                    <Button x:Name="StopButton" Click="StopButton_Click" Width="28" Height="28" Padding="0" CornerRadius="4" ToolTipService.ToolTip="Stop">
+                        <FontIcon Glyph="&#xE15B;" FontSize="12" />
+                    </Button>
+                </StackPanel>
+
+                <!-- Center Controls: Playback Speed -->
+                <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="6">
+                    <TextBlock Text="Speed:" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" FontSize="11" />
+                    <ComboBox x:Name="SpeedComboBox" SelectionChanged="SpeedComboBox_SelectionChanged" SelectedIndex="3" Width="82" Height="28" FontSize="11">
+                        <ComboBoxItem Tag="0.25">0.25x</ComboBoxItem>
+                        <ComboBoxItem Tag="0.5">0.5x</ComboBoxItem>
+                        <ComboBoxItem Tag="0.75">0.75x</ComboBoxItem>
+                        <ComboBoxItem Tag="1.0">1.0x</ComboBoxItem>
+                        <ComboBoxItem Tag="1.25">1.25x</ComboBoxItem>
+                        <ComboBoxItem Tag="1.5">1.5x</ComboBoxItem>
+                        <ComboBoxItem Tag="2.0">2.0x</ComboBoxItem>
+                        <ComboBoxItem Tag="3.0">3.0x</ComboBoxItem>
+                    </ComboBox>
+                </StackPanel>
+
+                <!-- Right Controls: Volume & Fullscreen -->
+                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8">
+                    <!-- Volume Control -->
+                    <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                        <Button x:Name="MuteButton" Click="MuteButton_Click" Width="28" Height="28" Padding="0" CornerRadius="4" ToolTipService.ToolTip="Mute/Unmute">
+                            <FontIcon x:Name="VolumeIcon" Glyph="&#xE767;" FontSize="12" />
+                        </Button>
+                        <Slider x:Name="VolumeSlider" Minimum="0" Maximum="100" Value="100" Width="80" VerticalAlignment="Center" ValueChanged="VolumeSlider_ValueChanged" ToolTipService.ToolTip="Volume" />
+                    </StackPanel>
+
+                    <!-- Fullscreen Toggle Button -->
+                    <Button x:Name="FullscreenButton" Click="FullscreenButton_Click" Width="28" Height="28" Padding="0" CornerRadius="4" ToolTipService.ToolTip="Fullscreen (F11)">
+                        <FontIcon x:Name="FullscreenIcon" Glyph="&#xE740;" FontSize="12" />
+                    </Button>
+
+                    <!-- Return to Application Button -->
+                    <Button x:Name="ReturnToAppButton" Click="ReturnToAppButton_Click" Width="28" Height="28" Padding="0" CornerRadius="4" ToolTipService.ToolTip="Return to Application">
+                        <FontIcon Glyph="&#xE749;" FontSize="12" />
+                    </Button>
+                </StackPanel>
+            </Grid>
+        </Grid>
+    </Grid>
+</Window>
