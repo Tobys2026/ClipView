@@ -10,6 +10,7 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/Tobys2026/ClipView/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/Tobys2026/ClipView/actions/workflows/ci.yml/badge.svg"></a>
   <img alt="Platform" src="https://img.shields.io/badge/platform-Windows%2011-0078D4?logo=windows11&logoColor=white">
   <img alt=".NET" src="https://img.shields.io/badge/.NET-10-512BD4?logo=dotnet&logoColor=white">
   <img alt="UI" src="https://img.shields.io/badge/UI-WinUI%203-5C2D91">
@@ -23,6 +24,25 @@
 ClipView works on your **real files**. There is no import step and no virtual library. Every move, copy and rename is a normal filesystem operation, so the result shows up in Windows Explorer straight away.
 
 The core loop is: browse a merged or per-folder view, hover a tile to preview it, drag or right-click to sort it into a target folder, and repeat across 2,000+ videos without slowdown.
+
+## Why this exists
+
+Sorting thousands of videos with Explorer means opening files one at a time, with no preview and no undo. Library managers solve that by importing everything into a private database, which leaves your folders out of sync with what the app shows. ClipView takes a different approach. It indexes your folders in place, previews instantly on hover, and makes every move reversible.
+
+<!--
+## Screenshots
+Add images to docs/images/ and reference them here, for example:
+![Browsing grid](docs/images/grid.png)
+-->
+
+## Engineering highlights
+
+- **Journal-first, reversible file operations.** A command pattern plus a write-ahead operation journal gives atomic multi-file undo and crash recovery after a power loss mid-move.
+- **Hover preview without file locks.** Scrub strips are pre-generated and image-swapped, so no player holds a handle on a file you're about to drag. The first design used live decoding, and it was dropped for this reason.
+- **Responsive at scale.** SQL-backed paging keeps 2,000 items smooth, with a 2.6 ms average frame fetch. A 2,000-file index scan takes 0.18 s, and the FFmpeg probe pass takes 14.9 ms per file.
+- **Bounded concurrency and deterministic cleanup.** Work runs through bounded queues, and unmanaged libVLC, FFmpeg and watcher resources are disposed explicitly. Peak handle growth was measured while processing 2,000 files.
+- **Race-free live watching.** The app's own filesystem events are suppressed, and a reconciliation scan covers `FileSystemWatcher` buffer overflows.
+- **Spec-driven development.** The project follows a written specification with a phase log, spike-first risk validation, and 50+ automated tests.
 
 ## Features
 
@@ -115,11 +135,13 @@ This produces a per-user, unelevated `dist\VideoSorterSetup.exe`. See [docs/DEPL
 - [Project specification](docs/VIDEO_SORTER_SPEC_Main.md)
 - [Project state and phase log](docs/PROJECT_STATE.md)
 - [Deployment notes](docs/DEPLOYMENT.md)
-- [Build prompts](docs/VIDEO_SORTER_BUILD_PROMPTS.md)
+- [Changelog](CHANGELOG.md)
 
 ## Status
 
 Phases 0 to 22 are complete: scanning, browsing, hover preview, playback, sorting, undo/redo, watching, duplicates, tagging, smart-sort, stats, settings and first-run handling. Phase 23 (installer and release validation) is in progress. Windows on ARM64 is not supported, because libVLC 3.0.18 ships no ARM64 build.
+
+> The codebase predates the ClipView name, so namespaces and projects are still called `VideoSorter`.
 
 ## Licensing notes
 
